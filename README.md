@@ -2,28 +2,35 @@
 
 Community translations and source code for Mitaywalle’s Vortex extensions.
 
-## Contribute a translation
+## Download an extension
 
-Choose a game below, copy its **en.json** into a new language file such as **es.json**, translate the values and open a pull request. You can do this in the GitHub browser editor. No JavaScript or build tools are needed. See [the translation guide](TRANSLATING.md) for examples, language codes and testing.
+Choose your game and download its ZIP. Open **Extensions** in Vortex, drop the ZIP into the installer and restart when prompted. **WIP** means the extension is still in development.
 
-| Game | Translation files |
-| --- | --- |
-| American McGee’s Alice | [locales](games/americanmcgeesalice/src/locales) |
-| Bloodborne (Supermedo Windows) | [locales](games/bloodborne/src/locales) |
-| Heavy Metal F.A.K.K. 2 | [locales](games/heavymetalfakk2/src/locales) |
-| Mafia II (Classic) | [locales](games/mafia2/src/locales) |
-| Max Payne | [locales](games/maxpayne/src/locales) |
-| Spore | [locales](games/spore/src/locales) |
-| Spore Galactic Adventures | [locales](games/sporegalacticadventures/src/locales) |
-| Watch Dogs 2 | [locales](games/watchdogs2/src/locales) |
-| XCOM Enemy Unknown / Enemy Within | [locales](games/xcom/src/locales) |
-| ZanZarah | [locales](games/zanzarahthehiddenportal/src/locales) |
+| Game | Nexus Mods | Vortex ZIP |
+| --- | --- | --- |
+| American McGee’s Alice | [Nexus Mods](https://www.nexusmods.com/site/mods/2621) | [Download 0.0.1](https://github.com/mitay-walle/vortex-extensions/releases/download/americanmcgeesalice-v0.0.1/americanmcgeesalice-vortex-v0.0.1.zip) |
+| Bloodborne (Supermedo Windows) | WIP | — |
+| Heavy Metal F.A.K.K. 2 | [Nexus Mods](https://www.nexusmods.com/site/mods/2620) | [Download 0.0.2](https://github.com/mitay-walle/vortex-extensions/releases/download/heavymetalfakk2-v0.0.2/heavymetalfakk2-vortex-v0.0.2.zip) |
+| Mafia II (Classic) | [Nexus Mods](https://www.nexusmods.com/site/mods/2619) | [Download 0.0.5](https://github.com/mitay-walle/vortex-extensions/releases/download/mafia2-v0.0.5/mafia2-vortex-v0.0.5.zip) |
+| Max Payne | WIP | — |
+| Spore | [Nexus Mods](https://www.nexusmods.com/site/mods/2423) | [Download 0.1.3](https://github.com/mitay-walle/vortex-extensions/releases/download/spore-v0.1.3/game-spore-0.1.3.zip) |
+| Spore Galactic Adventures | [Nexus Mods](https://www.nexusmods.com/site/mods/2424) | [Download 0.1.4](https://github.com/mitay-walle/vortex-extensions/releases/download/sporegalacticadventures-v0.1.4/game-sporegalacticadventures-0.1.4.zip) |
+| Watch Dogs 2 | [Nexus Mods](https://www.nexusmods.com/site/mods/2622) | [Download 0.1.0](https://github.com/mitay-walle/vortex-extensions/releases/download/watchdogs2-v0.1.0/watchdogs2-vortex-v0.1.0.zip) |
+| XCOM Enemy Unknown / Enemy Within | WIP | — |
+| ZanZarah | WIP | — |
+
+Each [release](https://github.com/mitay-walle/vortex-extensions/releases) mirrors one published Nexus file. Use the named ZIP under **Assets**. GitHub’s automatic source archives contain the whole repository and cannot be installed in Vortex.
+
+## Contribute
+
+- [Add a translation](TRANSLATING.md#games) in the GitHub editor. No JavaScript or build tools are required.
+- [Create a game extension](CONTRIBUTING.md) with a working example and a verification checklist.
 
 For a correction to a single phrase, [open an issue](https://github.com/mitay-walle/vortex-extensions/issues/new) with the game, locale, original wording and suggested translation. Please omit personal paths, save files and account information.
 
-## Using the extensions
+## Development builds
 
-Use a packaged extension ZIP in Vortex. GitHub’s source archive contains multiple projects and cannot be installed as one extension. Merging a pull request does not automatically publish a Nexus Mods release.
+Source and published builds can differ. For example, the Mafia II project here builds 0.0.1, while the published extension is 0.0.5. Merging a pull request does not publish a Nexus Mods release.
 
 Watch Dogs 2, Max Payne and XCOM have game-specific save adapters. Other games currently offer folder access only. Some installer errors and technical messages still appear in English.
 
@@ -42,7 +49,7 @@ node tools/build.mjs watchdogs2 --package
 
 Replace watchdogs2 with the folder name under games. The build regenerates that game's dist directory. The ZIP goes into its out directory.
 
-To run all tests, build all ten games first.
+To run all tests, build every game first. The full suite requires GDL.
 
 ~~~powershell
 Get-ChildItem games -Directory | ForEach-Object { node tools/build.mjs $_.Name }

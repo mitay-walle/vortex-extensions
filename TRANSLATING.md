@@ -2,9 +2,24 @@
 
 Each game has its own English template and translations in **games/<game>/src/locales/**. The language follows Vortex. Translations affect the extension interface, leaving the game and mods unchanged.
 
+## Games
+
+| Game | Translation files |
+| --- | --- |
+| American McGee’s Alice | [locales](games/americanmcgeesalice/src/locales) |
+| Bloodborne (Supermedo Windows) | [locales](games/bloodborne/src/locales) |
+| Heavy Metal F.A.K.K. 2 | [locales](games/heavymetalfakk2/src/locales) |
+| Mafia II (Classic) | [locales](games/mafia2/src/locales) |
+| Max Payne | [locales](games/maxpayne/src/locales) |
+| Spore | [locales](games/spore/src/locales) |
+| Spore Galactic Adventures | [locales](games/sporegalacticadventures/src/locales) |
+| Watch Dogs 2 | [locales](games/watchdogs2/src/locales) |
+| XCOM Enemy Unknown / Enemy Within | [locales](games/xcom/src/locales) |
+| ZanZarah | [locales](games/zanzarahthehiddenportal/src/locales) |
+
 ## Submit through GitHub
 
-1. Choose a [game](README.md#contribute-a-translation). Open **en.json** and copy the raw file contents.
+1. Choose a [game](#games). Open **en.json** and copy the raw file contents.
 2. Return to the locales directory and choose **Add file → Create new file**. Name the file with a language tag such as **fr.json**, **pt-BR.json** or **zh-Hans.json**. To improve an existing translation, open that file and click the pencil.
 3. Paste the English template. Translate the values on the right. Keep all keys on the left exactly as written, including punctuation and spaces. Use UTF-8 JSON with double quotes, no comments and no trailing commas.
 4. Save the change on a branch or personal fork. Open a pull request against **main**. Mention the game, locale and any wording you would like reviewed. The translation check runs automatically.
