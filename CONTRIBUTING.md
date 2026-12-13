@@ -88,6 +88,12 @@ Expect a verified doccheck-savegames page, a ZIP under **games/doccheck/out/** a
 4. **Integrate saves.** Register exactly one game-scoped [shared page](vortex-save-page/save-game-manager.js). The default GDL wrapper provides safe folder access. For verified formats, wire a game-specific [configuration and adapter](games/maxpayne/src/save-game-config.js) instead of the folder-only registration. Test live folders, backups, installed packs and restores on disposable copies. Check for embedded or companion screenshots and document the result. Verify the shared page supports the preview before promising it.
 5. **Update the README.** Add a row to the [downloads table](README.md#download-an-extension). Mark unpublished games WIP. Keep private paths, credentials, game data and user saves out of the pull request.
 
+## Find game logs and crash reports
+
+For each new extension, try to find game logs and crash reports automatically. Check the game and executable folders, game-specific user data, engine log folders and Windows crash reports. Match files to the executable and test run timestamps. Resolve verified paths from the active installation and user profile.
+
+Document what you found or where you looked. Missing logs should never block the game. Keep logs and dumps local.
+
 ## Verify the package
 
 Replace doccheck with the real ID. Build every game before running the [full suite](#build-from-source). The full suite loads each built entry point.
