@@ -1,0 +1,42 @@
+# ZanZarah: The Hidden Portal (Funatics), RenderWare, DirectDraw. No UE IoStore.
+# 2026-12-13 Steam build 743506: appmanifest_384570, ZanZarah.bat starts
+# System/zanzarah.exe, which launches zanthp.exe. No verified Epic/Xbox IDs.
+# Nexus GraphQL 3941: three public mods. No API key for v3 manifest replay.
+# Real execution replay: Nexus #3 file 7 (23 paths), dgVoodoo 2.87.6 and
+# Windows Play (3 each). Nexus coverage 1/3. # unverified: #3 audio and
+# full layouts of #1 and #4, whose instructions are used for hook tests.
+# #1 install Mod files only, #3 text/audio overlays, #4 external interactive
+# patcher (user must select zanthp.exe, never patch it during deployment).
+gdl: 1
+version: 0.0.1
+game:
+  id: zanzarahthehiddenportal
+  name: "ZanZarah: The Hidden Portal"
+  author: Mitaywalle
+  executable: System/zanzarah.exe
+  requiredFiles: [System/zanzarah.exe, System/zanthp.exe]
+  logo: gameart.webp
+  nexusDomain: zanzarahthehiddenportal
+stores:
+  steam: "384570"
+modTypes:
+  - { id: root, name: Game Folder, path: "${installPath}" }
+installers:
+  # Priority 20: keep all paths in one conflict domain, including loose wrappers.
+  - id: zanzarah
+    priority: 20
+    when: { hasFile: "**/*" }
+    install: { hook: installZanzarah }
+    modType: root
+validators:
+  - id: wrapper
+    name: DirectDraw beside the engine
+    when: { hasFile: "**/DDraw.dll" }
+    assert:
+      matched: zanzarah
+      modType: root
+      placement:
+        - { files: "**/DDraw.dll", mustMatch: "**/System/DDraw.dll" }
+tests:
+  corpus: nexus
+  # Hook destinations are asserted in src/hooks.test.ts. Inline cases only run declarative plans.

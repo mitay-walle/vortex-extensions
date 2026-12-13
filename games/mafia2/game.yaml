@@ -1,0 +1,215 @@
+gdl: 1
+version: 0.0.1
+
+# Mafia II (Classic), Steam 50130. Illusion Engine, game data in .sds archives.
+#
+# Research (2026-11-18):
+# - Nexus domain `mafia2`, game id 256. The section also hosts Definitive Edition mods and the
+#   community DE extension (nexusmods.com/mafia2/mods/622), which registers its own id
+#   `mafia2definitiveedition` (Steam 1030830), so it doesn't collide with this one.
+# - Launch exe `pc\mafia2.exe`, installdir `Mafia II`: Steam appinfo (api.steamcmd.net/v1/info/50130).
+#   Steam only: no GOG/Epic store id was looked up (# unverified that none exists).
+# - Layout, from the file manifests of ~20 recent Nexus mods: the game root holds `pc/` (exe,
+#   sds/, sds_<lang>/, dlcs/<dlc>/sds/, language/) and `edit/` (sdsconfig.bin, tables/StreamMapa.bin,
+#   materials/*.mtl, apex/). Mods ship one or both of them, often under one or two wrapper folders
+#   (`Mod Name/Mafia II/pc/...`), next to screenshots and readmes.
+#   Confirmed on a Steam install (2026-11-18, Russian, Digital Deluxe): root holds `pc/`, `edit/`,
+#   `launcher.exe`, `3rd/`, `Digital Deluxe/`; the main game ships only its own language folder
+#   (`pc/sds_ru`), the DLCs ship all of them.
+# - Bare .sds files (no folders, "copy tables.sds to pc/sds/tables") are placed by the
+#   installBareSds hook from a table of vanilla file names, src/sds-paths.ts, generated from that
+#   install by src/generate-sds-paths.mjs. Language folders are left out of the table.
+#
+# Not handled yet:
+# - archives with variants side by side (`1080p/pc/...` + `4K/pc/...`): both map to the same
+#   destination and one silently wins. Needs a choice dialog (FOMOD or an install hook).
+#   (bare-sds refuses such archives with a message instead.)
+# - loose .asi/.dll next to a pc/ folder are dropped (game-folders keeps only pc/ and edit/).
+# - the folder anchor cuts at the first segment named pc/edit, so a wrapper folder literally
+#   named `PC` or `edit` breaks the path. Not seen in real mods.
+# - ReShade presets (.ini + shaders), saved games, .exe patchers, mods that edit files inside an .sds.
+# - Content conflicts: many gameplay mods replace the whole pc/sds/tables/tables.sds and
+#   edit/sdsconfig.bin. Vortex shows a file conflict. src/sds/ can read, write and merge tables.sds
+#   row by row (merged #20 + #616 loads in game, 2026-11-18), but it isn't wired into the
+#   extension yet (registerMerge needs a wrapper around the GDL entry point).
+# - TODO: DLC tables, pc/dlcs/<dlc>/sds/tables/tables.sds (mods like #525 ship them): merge them
+#   the same way once the main tables.sds merge is wired in.
+# - TODO: manual resolution of table conflicts, inside Vortex. After registerMerge is wired in, a
+#   deploy that hits rows two mods changed differently opens a dialog: one line per conflicting
+#   row (table, key; vanilla / mod A / mod B side by side, differing cells highlighted, values
+#   decoded by column type), pick a whole row or single cells. Choices are stored and re-applied
+#   on every deploy; later-wins stays the default for rows nobody picked. Columns show as name
+#   hash + type until we label the ones that matter ourselves (MafiaToolkit's name list is
+#   PolyForm Strict, not usable).
+
+game:
+  id: mafia2
+  name: Mafia II (Classic)
+  author: Mitaywalle
+  executable: pc/mafia2.exe
+  requiredFiles: [pc/mafia2.exe]
+  logo: gameart.webp
+  nexusDomain: mafia2
+
+stores:
+  steam: "50130"
+
+nexus:
+  modId: 2619
+  fileGroupId: 8409309
+  displayName: Mafia II Classic Support for Vortex
+
+context:
+  exeDir: ${installPath}/pc
+
+modTypes:
+  # mods with pc/ and edit/ folders, deployed to the game folder as they are
+  - { id: root, name: Game Folder, path: "${installPath}" }
+  # pc/, where the exe is: ASI plugins and the loader shipped without folders, a bare sds/ folder
+  - { id: exe-folder, name: Game pc Folder, path: "${exeDir}" }
+
+installers:
+  # pc/ and edit/ are siblings in the game root. Each folder is cut out of the archive from its
+  # own name onward, wrapper folders and files outside of them (screenshots, readmes) are dropped.
+  - id: game-folders
+    priority: 20
+    when:
+      any:
+        - { hasFile: "**/pc/**" }
+        - { hasFile: "**/edit/**" }
+    route:
+      - { match: "**/pc/**",   anchor: "**/pc/",   take: self, placeAt: "${installPath}", modType: root }
+      - { match: "**/edit/**", anchor: "**/edit/", take: self, placeAt: "${installPath}", modType: root }
+
+  # sds/ shipped without its pc/ parent, e.g. `Mod/sds/cars/x.sds`. Without this rule Vortex's
+  # default installer would put it in the game root. (sds_<lang>/ isn't covered: a directory
+  # anchor needs a literal folder name, and no such mod was seen.)
+  - id: sds-folder
+    priority: 22
+    when: { hasFile: "**/sds/**" }
+    unless:
+      any:
+        - { hasFile: "**/pc/**" }
+        - { hasFile: "**/edit/**" }
+    anchor: "**/sds/"
+    take: self
+    placeAt: "${exeDir}"
+    modType: exe-folder
+
+  # .sds files without any folder: see installBareSds in src/hooks.ts. It refuses (with a message)
+  # names that aren't vanilla files and same-name variants, rather than guessing.
+  - id: bare-sds
+    priority: 24
+    when: { hasFile: "**/*.sds" }
+    unless:
+      any:
+        - { hasFile: "**/pc/**" }
+        - { hasFile: "**/edit/**" }
+        - { hasFile: "**/sds/**" }
+        - { hasFile: "**/*.asi" }
+        - { hasFile: "**/dinput8.dll" }
+    install: { hook: installBareSds }
+    modType: root
+
+  - id: asi
+    priority: 25
+    when:
+      any:
+        - { hasFile: "**/*.asi" }
+        - { hasFile: "**/dinput8.dll" }
+    unless:
+      any:
+        - { hasFile: "**/pc/**" }
+        - { hasFile: "**/edit/**" }
+    anchor: "**/{*.asi,dinput8.dll}"
+    take: parent
+    placeAt: "${exeDir}"
+    modType: exe-folder
+
+tests:
+  corpus: nexus
+  cases:
+    # nexusmods.com/mafia2/mods/627
+    - name: car with two wrapper folders, screenshots dropped
+      archive:
+        - Military Shubert Armored Van/1.png
+        - Military Shubert Armored Van/Mafia II/pc/sds/cars/shubert_armoured.sds
+        - Military Shubert Armored Van/README.txt
+      expect:
+        matched: game-folders
+        modType: root
+        plan:
+          - ${installPath}/pc/sds/cars/shubert_armoured.sds
+
+    # nexusmods.com/mafia2/mods/525
+    - name: pc folder at the archive root, DLC folders kept
+      archive:
+        - pc/sds/tables/tables.sds
+        - pc/dlcs/cnt_joes_adventures/sds/tables/tables.sds
+      expect:
+        matched: game-folders
+        plan:
+          - ${installPath}/pc/sds/tables/tables.sds
+          - ${installPath}/pc/dlcs/cnt_joes_adventures/sds/tables/tables.sds
+
+    # nexusmods.com/mafia2/mods/594
+    - name: pc and edit in one wrapper folder
+      archive:
+        - mafia 2 ultimate mod 2.1/edit/sdsconfig.bin
+        - mafia 2 ultimate mod 2.1/edit/tables/StreamMapa.bin
+        - mafia 2 ultimate mod 2.1/pc/sds/city/city.sds
+        - mafia 2 ultimate mod 2.1/readme.txt
+      expect:
+        matched: game-folders
+        modType: root
+        plan:
+          - ${installPath}/edit/sdsconfig.bin
+          - ${installPath}/edit/tables/StreamMapa.bin
+          - ${installPath}/pc/sds/city/city.sds
+
+    # nexusmods.com/mafia2/mods/418
+    - name: edit/materials without wrapper
+      archive:
+        - edit/materials/default.mtl
+      expect:
+        matched: game-folders
+        plan:
+          - ${installPath}/edit/materials/default.mtl
+
+    # nexusmods.com/mafia2/mods/619
+    - name: ASI plugin with its loader at the archive root
+      archive:
+        - dinput8.dll
+        - MafiaIIPhotoMode.asi
+      expect:
+        matched: asi
+        modType: exe-folder
+        plan:
+          - ${exeDir}/dinput8.dll
+          - ${exeDir}/MafiaIIPhotoMode.asi
+
+    - name: ASI plugin in a wrapper folder
+      archive:
+        - Photo Mode/MafiaIIPhotoMode.asi
+      expect:
+        matched: asi
+        plan:
+          - ${exeDir}/MafiaIIPhotoMode.asi
+
+    - name: ASI plugin inside pc/ goes through the game folders installer
+      archive:
+        - Mod/pc/MafiaIIPhotoMode.asi
+      expect:
+        matched: game-folders
+        plan:
+          - ${installPath}/pc/MafiaIIPhotoMode.asi
+
+    - name: sds folder without its pc parent goes under pc/
+      archive:
+        - Car Mod/sds/cars/x.sds
+        - Car Mod/preview.jpg
+      expect:
+        matched: sds-folder
+        modType: exe-folder
+        plan:
+          - ${exeDir}/sds/cars/x.sds

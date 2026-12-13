@@ -1,0 +1,11 @@
+node_modules/
+dist/
+out/
+.gdl-out/
+gdl/
+*.log
+.agents/
+.codex/
+.claude/
+AGENTS.md
+CLAUDE.md

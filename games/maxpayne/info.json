@@ -1,0 +1,6 @@
+{
+  "id": "maxpayne", "name": "Max Payne", "version": "0.2.2",
+  "author": "Mitaywalle", "namespace": "maxpayne", "gameId": 4280,
+  "description": "Max Payne (2001) game support, custom content, loose data, graphics mods, tools and a Save Games page.",
+  "contributes": {"games":{"maxpayne":{"nexusGameId":4280,"name":"Max Payne"}}}
+}

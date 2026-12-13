@@ -1,0 +1,74 @@
+gdl: 1
+version: 0.0.2
+
+# XCOM: Enemy Unknown / Enemy Within (Firaxis, UE3). One game root, two XComGame
+# trees. Use one default mod type so wrapped and flat replacements conflict.
+# Windows Steam launch config: api.steamcmd.net/v1/info/200510, verified Steam
+# manifest. 225340 is DLC, never a separate discovery root. Retail Steam keys
+# use the same install. GOG Complete Pack: api.gog.com/products/1558688142,
+# registry via Vortex GOGLauncher (Galaxy or offline installer). GOG executable
+# layout unverified on hardware. Manual installs select the parent of Binaries.
+# No confirmed Epic or Microsoft Windows SKU. Native macOS/Linux builds differ.
+# No Nexus site upload yet. Do not invent release ids.
+#
+# Nexus xcom (151), Dec 2026: 483 published descriptions fetched, including all
+# 451 ids in the linked XCOM sheet. Legacy v3 previews require authentication.
+# 39 public manifests (24 mods) in tests/cache, 38 routable, #820 source-only skipped.
+# #888 preview unavailable. Legacy archives sampled via Vortex. See src tests, as GDL
+# corpus only checks the predicate. Native wrapper supplies interactive choices,
+# tools, installer handoff and Vortex's deployment merge. Build through Nx.
+# Local verification: Steam EU 398179 and EW 401776 installed. Vortex-MCP
+# discovered Steam before and after the DLC. 22 actual Nexus downloads (21
+# mods), plus the above manifests, cover 42 distinct IDs. Direct hook replay
+# used extracted files and the original PC setup via a simulated Vortex host.
+# Verified 381 staged outputs, no edits to the Steam executable. Real PatchUPK
+# 7.3 tests on isolated copies: EU #444, EW #474/#735/#411, LW #554/#569.
+# No live gameplay, deployment/purge cycle or GOG installation tested.
+# 88 PC is an Inno executable. 686 now ships a setup exe and separate map packs.
+# Mods -> Long War setup -> original #88 file 1000004746. Confirm import.
+# innoextract 1.9 unpacks the verified Windows setup, no scripts run. See its
+# Long_War_EW_Detailed_Install_Troubleshooting.txt and Long_War_EW_Config_exe.xml.
+# Require a compatible clean XEW baseline. Stage 380 data files and patched
+# XComEW.exe. Preserve the 3 *.uncompressed_size files with reversible renames.
+# Reinstall after a game update. Purge before removing the extension.
+# Other setups (e.g. #686) are external, require approval and a clean baseline,
+# and changes they make are outside Vortex. Don't reset Rebalance with #620.
+# 448/474 PatchUPK scripts, 620 CONFIG blocks, 735/766 mutators, 809 variants,
+# 876 subtitles, 880 DLC translations, 882 voices, 891 mixed patches, 902 INIs.
+# Deploy #448 UPKUtils 7.3 or PatcherGUI 7.3 before script mods. Alternatively
+# select PatchUPK.exe on deploy. Both binaries are checked against the author's
+# 7.3 release. Patch merges occur in Vortex mod order. Place full replacements
+# before scripts. Deploy after disabling. EU requires manual hash check setup in
+# PatcherGUI per #474. Binary sidecars and unsupported commands need PatcherGUI.
+# ToolBoks INI scripts go to its Custom Mods folder. #54 requires the author's
+# helper on clean installs. Helpers / TexMod packs require manual activation.
+# #799 saves (save371) are copied explicitly, never overwriting profile.bin.
+# Voice data (src/voices.js) covers 97 unambiguous registration suggestions from
+# 54 mod descriptions. Check existing slots. Others need manual DefaultContent.ini.
+# Source-only projects and archives with unresolved collisions are refused.
+# GDL inline tests do not invoke hooks. src/hooks.test.ts and runtime.test.ts
+# exercise destinations and the actual wrapper. Native Mac/Linux, manual edits
+# described only in prose, and alternate installer builds are not automated.
+game:
+  id: xcom
+  name: "XCOM: Enemy Unknown"
+  author: Mitaywalle
+  executable: Binaries/Win32/XComGame.exe
+  requiredFiles: [Binaries/Win32/XComGame.exe]
+  logo: gameart.webp
+  nexusDomain: xcom
+  queryModPath: ${installPath}
+stores:
+  steam: "200510"
+  gog: "1558688142"
+setup:
+  ensureDirs: ["${installPath}/Vortex XCOM"]
+installers:
+  # Priority 25. Leave FOMOD packages to the built-in installer.
+  - id: xcom
+    priority: 25
+    when: { hasFile: "**/*" }
+    unless: { hasFile: "**/fomod/ModuleConfig.xml" }
+    install: { hook: installXcom }
+tests:
+  corpus: nexus

@@ -1,0 +1,20 @@
+{
+  "{{game}} can only use 2 GB of memory": "{{game}} can only use 2 GB of memory",
+  "This causes crashes with HD textures and big mods. Apply the 4GB patch (Large Address Aware)?": "This causes crashes with HD textures and big mods. Apply the 4GB patch (Large Address Aware)?",
+  "Apply": "Apply",
+  "4GB patch applied, the original executable is saved as {{backup}}": "4GB patch applied, the original executable is saved as {{backup}}",
+  "Failed to apply the 4GB patch": "Failed to apply the 4GB patch",
+  "SporeModLoader is installed, \"Play\" now starts the game directly instead of the Spore ModAPI Launcher": "SporeModLoader is installed, \"Play\" now starts the game directly instead of the Spore ModAPI Launcher",
+  "SporeModLoader is required": "SporeModLoader is required",
+  "Some installed mods contain ModAPI DLLs, they need SporeModLoader to work.": "Some installed mods contain ModAPI DLLs, they need SporeModLoader to work.",
+  "Install": "Install",
+  "Open page": "Open page",
+  "Failed to install SporeModLoader": "Failed to install SporeModLoader",
+  "{{mod}}: components": "{{mod}}: components",
+  "Cancel": "Cancel",
+  "Continue": "Continue",
+  "Some files of this mod are for Galactic Adventures (DataEP1), Spore without GA ignores them": "Some files of this mod are for Galactic Adventures (DataEP1), Spore without GA ignores them",
+  "Save Games": "Save Games",
+  "Choose a save folder": "Choose a save folder",
+  "Automatic backup and restore are unavailable for this format. You can open a folder without changing its files.": "Automatic backup and restore are unavailable for this format. You can open a folder without changing its files."
+}

@@ -1,0 +1,6 @@
+{
+  "id":"bloodborne","name":"Bloodborne (Supermedo Windows)","version":"0.1.0",
+  "author":"Mitaywalle","namespace":"bloodborne","gameId":2708,
+  "description":"Bloodborne game data support for the Supermedo Windows overlay.",
+  "contributes":{"games":{"bloodborne":{"nexusGameId":2708,"name":"Bloodborne"}}}
+}

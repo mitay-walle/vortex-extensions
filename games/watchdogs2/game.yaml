@@ -1,0 +1,132 @@
+gdl: 1
+version: 0.1.0
+
+# Native Vortex API runtime: src/index.js and src/save-game-manager.js. GDL is retained for installer tests.
+# src/hooks.ts supplies the existing archive installer and post-deploy diagnostics.
+
+# Watch Dogs 2 (Ubisoft Montreal, 2016). Disrupt engine: game data in .dat/.fat archive pairs in
+# `data_win64/`; mods ship a patch pair (patch3.dat + patch3.fat, sometimes patch2) that the game
+# loads over the vanilla ones, so two packed mods always conflict.
+#
+# Research (2026-11-18):
+# - Nexus domain `watchdogs2`, game id 2454, 172 published mods (GraphQL `mods` totalCount;
+#   `game.modCount` says 212, the rest are hidden). `supportsVortex: false`. The only Vortex
+#   extension on nexusmods.com/site named "Watch Dogs" is site/1995 (ChemBoy1), for the first
+#   Watch_Dogs (domain `watchdogs`, NexusTools loader), not this game.
+# - Steam 447040: installdir `Watch_Dogs2`, launch `bin\WatchDogs2.exe -uplay_steam_mode`
+#   (api.steamcmd.net/v1/info/447040). Epic: namespace `angelonia`, Windows artifact (AppName)
+#   `Angelonia` (api.egdata.app/sandboxes/angelonia/assets; `AngeloniaStaging` is a test build).
+#   Ubisoft Connect (the store most mod pages describe, folder `Ubisoft Game Launcher\games\
+#   WATCH_DOGS2`) has no GDL store id, so Vortex doesn't find it by itself: the user points it
+#   at the folder holding bin/ and data_win64/. Its Ubisoft id would be 2688 (save folder named
+#   on mod 266's page), # unverified.
+# - The game is not installed on this machine: the layout below is from the mod pages and the
+#   archive manifests, # unverified on a real install. Game root: `bin/` (WatchDogs2.exe, where
+#   ASI loaders, ReShade and ScriptHook go), `data_win64/` (patch archives), and
+#   `WD2E_Config.txt` + `WD2E_SkillConfig.txt` when WATCH_DOGS 2 Extended (82) is installed.
+# - Install instructions: every mod description (GraphQL `legacyMods.description`) was read; the
+#   archive listings are the public manifests (mod-file-manifests.nexusmods.com/<uri>) of the 68
+#   current files uploaded since June 2026. The 175 older files only have a v3 manifest, which
+#   needs a NEXUS_API_KEY (none on this machine), so their shapes come from the descriptions:
+#   almost all say "put patch3.dat and patch3.fat into data_win64" or are ReShade presets.
+#
+# Mod types found, and where they go (src/hooks.ts installWatchDogs2):
+# - packed patches, patch*.dat/.fat at any depth -> data_win64/ (the bulk of Nexus: 1, 7-13, 64,
+#   66-88, 151, 161, 237, 254-257, 265, 272-277, 291, 292, 302, 328, 357, 365, 371, 376, 381, 390,
+#   394, 397, 402 ...). Several packed mods conflict on patch3.dat: Vortex shows the conflict and
+#   one wins; merging them is what WD2 Mod Bundler (249) / Pioneer (372) do outside Vortex.
+# - game-folder archives, with data_win64/, bin/ or WD2E_Config.txt (82 WD2E, 126, 329, 374, 377,
+#   385, 388, 392, 404, 405, 406) -> as they are, minus wrapper folders, readmes, installer
+#   scripts and backup folders (404 `restore_stock/`).
+# - loose archive files (generated/, graphics/, engine/, animations/, languages/, ui/, `patch/...`,
+#   or bare .lib/.obj/.loc/gfx_*.xbt) -> data_win64/RedirectorData/, which WD2 Redirector (385)
+#   loads as if it were inside patch3: no repacking, and Vortex can sort file conflicts. Covers the
+#   "loose files for merging" uploads (4, 153, 161, 255, 257, 264, 265, 291, 292, 381, 394, 405),
+#   the "put the .lib into your unpacked patch" mods (296, 297, 300, 304, 309, 391), car mods
+#   shipped unpacked (365-368) and the WD2E translations (258, 262, 329, 333, 350: main_*.loc,
+#   which the Redirector serves over the one inside WD2E's patch3). checkDeployment warns after a
+#   deploy when such files exist but bin/wd2_redirector.asi doesn't.
+# - ASI plugins, proxy DLLs, ReShade presets and shaders, ReShade addons (.asi .dll .addon .ini
+#   .fx, reshade-shaders/, Luma/) -> bin/ (51, 54, 57, 62, 90, 140, 160, 312, 319, 327, 334, 362,
+#   387, 393, 395, 396 ...).
+# - Nomad ScriptHook scripts -> bin/ScriptHook/: a `ScriptHook/` folder (303), its `data/` folder
+#   (171), its data contents `lua/` + `scripts/` (261), a script package with main.lua +
+#   manifest.json -> data/scripts/<package>/ (359, 379), a bare trainer menu plugin .lua ->
+#   data/scripts/trainer/menu/ (189, 238, 242, 253). A menu plugin also needs an
+#   `include("<file>")` line in menu.lua, which belongs to another mod; checkDeployment names the
+#   missing lines after a deploy. GraphicKits.lua (232) -> data/lua/game/.
+# - modding tools, archives of programs with no game files (106 Patch Tools, 185 OpenDogs, 186,
+#   240, 249, 274, 372) -> tools/<mod name>/ in the game folder, to run from there.
+#
+# Saved-game archives (*.save; 97, 98, 99, 107, 266) are staged under
+# `tools/Watch Dogs 2 Save Imports/<mod name>/<3619|2688>/` so Vortex can install and manage them.
+# They are not auto-copied into the live save folder: `Ubisoft Game Launcher\savegames\<account id>`
+# varies per user and sits outside the game. Back up existing saves, then copy the staged game-id
+# folder into that account folder to import the save. Mods 99/107/266 document 3619/2688 layouts;
+# archive 45 (downloaded for testing) confirmed `2688/1.save` + `2688/4.save`.
+# - WD2_GamerProfile.xml (231): `Documents\My Games\Watch_Dogs 2`, no Documents fact in GDL, and
+#   the game rewrites the file.
+# - NVIDIA profiles only (.nip, 338): imported with NVIDIA Profile Inspector, nothing to deploy.
+# - archives with alternatives side by side (two game folders, two files for one destination),
+#   and bare game files whose archive folder can't be told (a lone .xml/.xbt/.mab).
+# - 96 is a text how-to with nothing to install; 108's main file is 0 KB.
+#
+# Every mod uses the one default mod type (the game folder) with full paths, on purpose: WD2E-based
+# game-folder mods and plain packed mods both write data_win64/patch3.dat, and Vortex only sees
+# conflicts between mods of the same mod type.
+#
+# EasyAntiCheat: ASI, ScriptHook and most other mods need the game started offline with
+# `-eac_launcher` (mods 1, 106, 393, 405 say so). GDL can't set launch arguments; the user adds it in
+# Steam / Ubisoft Connect.
+#
+# Corpus state (2026-11-18): tests/cache holds the 68 public manifests, written by hand from
+# mod-file-manifests.nexusmods.com, not by `--fetch`. The installer is a hook, so the corpus only
+# shows that it claims each archive; the routing of the real shapes is tested in src/hooks.test.ts.
+# Re-run `test-corpus -- --fetch` with a NEXUS_API_KEY to get the 175 older files.
+
+game:
+  id: watchdogs2
+  name: Watch Dogs 2
+  author: Mitaywalle
+  executable: bin/WatchDogs2.exe
+  requiredFiles: [bin/WatchDogs2.exe]
+  logo: gameart.png
+  nexusDomain: watchdogs2
+  # every mod installs with paths relative to the game folder
+  queryModPath: ${installPath}
+
+stores:
+  steam: "447040"
+  epic: Angelonia
+
+nexus:
+  modId: 2622
+  fileGroupId: 8409771
+  displayName: Watch Dogs 2 Game Extension
+
+context:
+  redirectorPath: ${installPath}/data_win64/RedirectorData
+
+# WD2 Redirector's page asks to create this folder; it also gives the game a setup() step.
+setup:
+  ensureDirs:
+    - ${redirectorPath}
+
+installers:
+  # One hook for every archive: see installWatchDogs2 and the routing notes at the top. Archives
+  # with a FOMOD installer are left to Vortex's own (none seen on Nexus yet).
+  - id: watchdogs2
+    priority: 25
+    when: { hasFile: "**/*" }
+    unless: { hasFile: "**/fomod/ModuleConfig.xml" }
+    install: { hook: installWatchDogs2 }
+
+events:
+  did-deploy: { hook: checkDeployment }
+
+toolbarActions:
+  - { id: wd2-redirector, title: Get WD2 Redirector, priority: 200, target: { openUrl: "https://www.nexusmods.com/watchdogs2/mods/385" } }
+
+tests:
+  corpus: nexus
+  # The harness doesn't run hook installers: the routing is tested in src/hooks.test.ts.

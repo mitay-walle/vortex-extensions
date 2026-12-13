@@ -1,0 +1,10 @@
+{
+  "Install": "Install",
+  "Cancel": "Cancel",
+  "Save Games": "Save Games",
+  "Choose a save folder": "Choose a save folder",
+  "Automatic backup and restore are unavailable for this format. You can open a folder without changing its files.": "Automatic backup and restore are unavailable for this format. You can open a folder without changing its files.",
+  "Select a Bloodborne version": "Select a Bloodborne version",
+  "These folders replace the same files. Choose one version.": "These folders replace the same files. Choose one version.",
+  "Archive root": "Archive root"
+}

@@ -1,0 +1,20 @@
+{
+  "{{game}} can only use 2 GB of memory": "{{game}} может использовать только 2 ГБ памяти",
+  "This causes crashes with HD textures and big mods. Apply the 4GB patch (Large Address Aware)?": "Из-за этого игра может вылетать с HD-текстурами и крупными модами. Применить патч 4 ГБ (Large Address Aware)?",
+  "Apply": "Применить",
+  "4GB patch applied, the original executable is saved as {{backup}}": "Патч 4 ГБ применён. Исходный файл сохранён как {{backup}}",
+  "Failed to apply the 4GB patch": "Не удалось применить патч 4 ГБ",
+  "SporeModLoader is installed, \"Play\" now starts the game directly instead of the Spore ModAPI Launcher": "Установлен SporeModLoader. Теперь кнопка «Играть» запускает игру напрямую, минуя Spore ModAPI Launcher.",
+  "SporeModLoader is required": "Требуется SporeModLoader",
+  "Some installed mods contain ModAPI DLLs, they need SporeModLoader to work.": "Некоторые моды содержат библиотеки ModAPI. Для них нужен SporeModLoader.",
+  "Install": "Установить",
+  "Open page": "Открыть страницу",
+  "Failed to install SporeModLoader": "Не удалось установить SporeModLoader",
+  "{{mod}}: components": "{{mod}}: компоненты",
+  "Cancel": "Отмена",
+  "Continue": "Продолжить",
+  "Some files of this mod are for Galactic Adventures (DataEP1), Spore without GA ignores them": "Часть файлов предназначена для Galactic Adventures (DataEP1). Spore без дополнения их игнорирует.",
+  "Save Games": "Сохранения",
+  "Choose a save folder": "Выберите папку сохранений",
+  "Automatic backup and restore are unavailable for this format. You can open a folder without changing its files.": "Автоматическое резервное копирование и восстановление для этого формата недоступны. Можно открыть папку без изменения файлов."
+}

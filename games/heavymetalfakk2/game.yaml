@@ -1,0 +1,122 @@
+gdl: 1
+version: 0.0.2
+
+# Heavy Metal: F.A.K.K. 2 (Ritual Entertainment, 2000). id Tech 3 derivative (Ritual's Übertools):
+# game data in .pk3 (plain zip) archives under `fakk/`, loaded alphabetically, later names win.
+#
+# Research (2026-11-18):
+# - Nexus domain `heavymetalfakk2`, game id 3719, 7 published mods (GraphQL `game.modCount`).
+#   No Vortex extension for it on nexusmods.com/site (GraphQL name search for "fakk" and
+#   "Heavy Metal", 0 hits).
+# - No digital store: Steam store search for "fakk" and GOG catalog search return nothing. The game
+#   is CD retail / repack only, so `stores:` is omitted and the user points Vortex at the folder.
+#   The retail installer's registry key was not looked up (# unverified that one is usable).
+# - Layout, confirmed on a local install (2026-11-18, English, with the REMASTERED mod applied):
+#   root holds `fakk2.exe`, `fakk/`, `snddrivers/`; `fakk/` holds pak0.pk3, pak1.pk3, pak2.pk3,
+#   gamex86.dll, cgamex86.dll, *.cfg, save/. Top folders inside the vanilla paks: models, sound,
+#   textures, cams, maps, gfx, scripts, music, ai, ui, env, global, fonts, shmeshes.
+# - Every mod page says "put the .pk3 into the fakk folder". Archive listings below come from the
+#   real files (downloaded 2026-11-18; Nexus's "Preview file contents" is broken for this game and
+#   the corpus needs a NEXUS_API_KEY that wasn't available):
+#     #2 Nude Skins Collection: `pak9.pk3` + readme.txt + jpgs, some with empty folders `pics/`,
+#        `bin/`, `skins/models/players/newjulie/`, `template/` (the original skin kit's skeleton,
+#        nothing in them; the mod page asks to keep them. The paks in the local install store
+#        their own folder entries (`maps/`, `models/` inside pak2.pk3), which is the likelier
+#        meaning; that loose empty folders don't matter is # unverified). Files 13 (Nude Skin),
+#        17 (Black Outfit) and 22 (Torn Suit) are all named pak9.pk3 and the page says "only
+#        choose one", but by content only 13 and 17 overlap (the same three
+#        models/players/newjulie/julie*_skin5.ftx); Torn Suit replaces two other files.
+#     #3 Lactating Statue: wmilktits.pk3 + png + txt.  #4 New Topless Julie: z_newjulie.pk3 + jpgs
+#        + readme (7z), and a patch zip with z_newjulie_patch.pk3.  #5 Larger HUD and Menu:
+#        z_0_kuzja.pk3.  #6 HD Menus: one pak_<WxH>.pk3 per resolution file.  #7 INFINITY:
+#        pakInifnity.pk3 / pakInfinityGod.pk3.
+#     #1 REMASTERED: main 7z (1.7 GB, not downloaded) is unpacked into the game folder; its file
+#        description lists `alsoft.ini`, `dsound.dll`, `al32drv.prox` that "should be in same folder
+#        with fakk2.exe". The local install has pak666.pk3 + pak777.pk3 in fakk/ from it. Its exact
+#        wrapper layout is # unverified, so game-folder accepts a `fakk/` folder at any depth and/or
+#        the root files. Language packs / update (7z) were not inspected either: whether they ship
+#        `fakk/...` or bare .pk3 files, one of the installers below takes them.
+# - Both installers are hooks (src/hooks.ts, tested in src/hooks.test.ts with the real shapes):
+#   GDL routes can't rename files or flatten .pk3 files from different folder depths, can't put a root-level .pk3
+#   under fakk/ while keeping one modType per mod, and anchor a route on the shallowest match over
+#   the whole archive, which picked a stray `config.ini` as the game root in review. tests.cases
+#   can't run hook installers, so there are none here; the corpus only checks which installer
+#   claims an archive (`when`), not its plan.
+# - Corpus state (2026-11-18): tests/cache was written by hand from 12 downloaded archives (mods
+#   #2 files 13/17/22/23, #3, #4 both, #5, #6 files 31/32, #7 both), not by `--fetch`:
+#   12 matched, 0 unmatched of 12 files, 6 of the 7 mods. Mod #1 (REMASTERED) has no cached
+#   listing, so src/hooks.test.ts is the only guard and its shape there is inferred. Re-run with `--fetch` once a
+#   NEXUS_API_KEY is set.
+#
+# Not handled:
+# - Fontgen (#1, miscellaneous file): a standalone font compiler, not game content.
+# - Official patch 1.02 (#1, optional files): not inspected; if it is an installer .exe it stays
+#   unmatched and Vortex's fallback installer drops it into fakk/.
+# - Saved games and autoexec.cfg edits (the REMASTERED page asks to edit r_customwidth by hand).
+# - Loose asset folders (models/, textures/ ... unpacked from a pk3): no Nexus mod ships them.
+#   No installer claims them, so Vortex's fallback installer copies the archive, minus one
+#   wrapper folder, into the default mod folder, fakk/ (queryModPath), which is where they belong.
+
+game:
+  id: heavymetalfakk2
+  name: "Heavy Metal: F.A.K.K. 2"
+  author: Mitaywalle
+  executable: fakk2.exe
+  requiredFiles: [fakk2.exe]
+  logo: gameart.webp
+  nexusDomain: heavymetalfakk2
+  # Vortex's default mod folder: .pk3 mods are the norm, and archives no installer matches land here.
+  queryModPath: ${installPath}/fakk
+
+nexus:
+  modId: 2620
+  fileGroupId: 8409597
+  displayName: Heavy Metal FAKK 2 Support for Vortex
+
+context:
+  fakkPath: ${installPath}/fakk
+
+# fakk/ always exists in a real install; listing it gives the game a setup() step, which also
+# resolves the context early for a folder the user picked by hand (there is no store discovery).
+setup:
+  ensureDirs:
+    - ${fakkPath}
+
+modTypes:
+  # mods that mirror the game folder: fakk/ plus files beside fakk2.exe (REMASTERED)
+  - { id: root, name: Game Folder, path: "${installPath}" }
+  # the base game folder, fakk/: .pk3 archives
+  - { id: fakk, name: fakk Folder, path: "${fakkPath}" }
+
+installers:
+  # An archive that mirrors the game folder: `fakk/` or `snddrivers/` under any number of wrapper
+  # folders, or the REMASTERED sound files that sit beside fakk2.exe. See installGameFolder for
+  # what is kept. Lower number than pk3, so it is tried first: these archives usually carry .pk3
+  # files inside fakk/, and pk3 would flatten them and drop the root files.
+  - id: game-folder
+    priority: 20
+    when:
+      any:
+        - { hasFile: "**/fakk/**" }
+        - { hasFile: "**/snddrivers/**" }
+        - { hasFile: "**/{fakk2.exe,dsound.dll,alsoft.ini,*.prox}" }
+    install: { hook: installGameFolder }
+    modType: root
+
+  # .pk3 archives without a game folder: every mod on Nexus except REMASTERED. Every .pk3 goes
+  # directly into fakk/, everything else is dropped. See installPk3.
+  # Each pak is renamed `<name>.<mod name>.pk3` (pak9.pk3 -> pak9.torn_suit.pk3): the engine merges
+  # paks asset by asset, so two mods that ship the same pak name but replace different assets
+  # can both load instead of Vortex reporting a conflict over the name. The dot keeps the
+  # alphabetical load order between paks. The flip side: two paks that do replace the same
+  # assets no longer conflict in Vortex either, the later name wins in the engine, as it does
+  # between paks of different names anyway (Larger HUD vs HD Menus share 9 ui/*.urc files).
+  # Loading a pak with two dots in its name is # unverified in game.
+  - id: pk3
+    priority: 30
+    when: { hasFile: "**/*.pk3" }
+    install: { hook: installPk3 }
+    modType: fakk
+
+tests:
+  corpus: nexus

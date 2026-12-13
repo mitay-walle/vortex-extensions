@@ -1,0 +1,233 @@
+gdl: 1
+version: 0.0.1
+
+# American McGee's Alice (Rogue Entertainment / EA, 2000), and its 2011 remaster shipped only in
+# Alice: Madness Returns - The Complete Collection. id Tech 3 derivative (Ritual's Übertools, the
+# FAKK2 engine): game data in .pk3 (plain zip) archives under `base/`, loaded alphabetically,
+# later names win; per-language paks under `base/loc/<LANG>/`.
+#
+# Research (2026-11-18):
+# - Nexus domain `americanmcgeesalice`, game id 3368, 12 published mods (GraphQL `game.modCount`).
+#   No Vortex extension for it on nexusmods.com/site (GraphQL name search "Alice": only
+#   site/1326, which is for Alice: Madness Returns, a different game and gameId).
+# - No digital store: PCGamingWiki lists the 2000 game as CD retail only, and says the standard
+#   Steam / EA app / Epic editions of Alice: Madness Returns don't contain the first game; only
+#   the Complete Collection (no longer sold digitally) does, as `Game/Alice1/` beside
+#   `Game/Alice2/`. So `stores:` is omitted and the user points Vortex at the folder holding
+#   alice.exe: the install root for the 2000 CD, `<collection>/Game/Alice1/bin` for the remaster
+#   (VorpalFix's README: "extract into the game's folder, in the same directory as alice.exe";
+#   mod pages #11/#14 give `.../Game/Alice1/bin/base`). Steam app 19680's launch config is
+#   Madness Returns only (`Binaries\Win32\AliceMadnessReturns.exe`, api.steamcmd.net).
+# - Layout, confirmed on a local install (2026-11-18, "Director's Cat" repack of the Complete
+#   Collection layout): `Game/Alice1/bin/` holds alice.exe, alice_hd.exe (repack's own copy of the
+#   remaster exe), cgamex86.dll, fgamex86.dll, opengl32.dll + ReShade.ini/reshade-shaders/,
+#   SndDrivers/, Base/. Base/ holds pak0..pak8.pk3, config.cfg, autoexec.cfg, INT/ (menu .urc/.tga).
+#   Top folders inside the vanilla paks: ai, cams, configs, dialog, fonts, gfx, global, maps,
+#   models, pics, scripts, sound, sprites, textures, ui, video.
+#   The 2000 CD names the folder `base` (PCGamingWiki: `<path-to-game>\base\config.cfg`), the
+#   remaster `Base`; Windows doesn't care, and the installers write `base`.
+# - Install instructions, from every mod page (GraphQL `description`) and file description:
+#   almost all say "copy the .pk3 into base" (#1 optional files, #2, #3, #10, #11, #14, #19);
+#   #1 "Audio Files" and "Reshade" go "near Alice.exe"; #1 "Vorpal Fix and HD Menus" bundles
+#   VorpalFix (winmm.dll + VorpalFix.ini beside the exe) with Base/; #9 is a ReShade preset
+#   "into the folder where alice.exe is located"; #20 co-op puts xinput1_3.dll + launcher
+#   scripts in bin/ and zzz_coop_aliceb.pk3 in base/ (file list from its GitHub release
+#   kanaj5/alice-coop-, tag Alice1-v0.4.0-alpha).
+# - Real archive listings (downloaded 2026-11-18 through the Nexus site; a NEXUS_API_KEY for
+#   `--fetch` wasn't available):
+#     #1 file 68 Vorpal Fix and HD Menus 4.1.0: `00 Vorpal Pack/` holding winmm.dll,
+#        VorpalFix.ini and Base/ with pak6_VorpalFix.pk3, pak7_VorpalFix_menu.pk3,
+#        zzpak11_Modfont.pk3, title_bg.tga, INT/legalplate.tga, loc/{DEU,ESN,FRA,INT}/base_?_VorpalFix.pk3.
+#     #1 file 70 Alice Audio Files: SndDrivers/ (mss32.dll, *.m3d, *.flt, mp3dec.asi), dinput.dll,
+#        dinput.ini, opengl32.dll, Readme.txt, at the archive root.
+#     #1 file 6 French language pack: zzpak6_modfrench.pk3 + Readme.txt.  file 12 HUD: zzpak10_modHud.pk3
+#        + Readme.txt.  file 30 Config Files: autoexec.cfg + config.cfg.  file 32 Intro: pak12Intro.pk3 + ReadMe.pdf.
+#     #10 file 60 Infinity (God): zInfinityGod.pk3.
+# - Verified end to end 2026-11-18: these 7 archives installed through this extension in Vortex
+#   (staged files matched the hooks' expected routing), were enabled and deployed (symlinks) to
+#   the local "Director's Cat" install, and the user confirmed in game that the mods work.
+# - game-folder and pk3 are hooks (src/hooks.ts, tested in src/hooks.test.ts with the real shapes), for
+#   the reasons games/heavymetalfakk2 gives: GDL routes can't flatten .pk3 files from different
+#   depths, nor keep one modType per mod while moving a root-level .pk3 into base/.
+# - Root files are recognised by name (src/hooks.ts KNOWN_ROOT_FILE). A generic .dll/.asi/.ini only
+#   makes an archive a game-folder one when it has no .pk3, .cfg/.urc or asset folder: in review, a
+#   pk3 mod with a stray `Docs/settings.ini` went to game-folder and lost its .pk3.
+# - Corpus state (2026-11-18): tests/cache was written by hand from the 7 downloaded archives
+#   above (six files of mod #1, one of #10), not by `--fetch`: 7 of 7 files matched, 2 of the
+#   12 mods. Re-run with `--fetch` once a NEXUS_API_KEY is set; until then src/hooks.test.ts is
+#   the guard, and these shapes are # unverified:
+#     #1 file 71 HD Bundle (2.2 GB main file, not downloaded): presumably `Base/` + root files like
+#        file 68; if it carries several option folders each with its own Base/, installGameFolder
+#        refuses it ("several game folders") rather than merging the options.
+#     #3 Demo Intro Addon: "choose one of the PK3 files" (Eng/Fre/Ger/Spa). Same-name variants are
+#        refused, differently named ones would all be installed (the last alphabetically wins).
+#     #6 Dreamland (437 MB 7z), #8 its MenuPatch, #9 ReShade preset (1 KB 7z), #14 DualSense icons,
+#        #19 Beautiful Face ("place the ZIP inside base"), #11 PT-BR dub, #2 Polish font (rar).
+#
+# Not handled:
+# - #16 Alice Saves: the page says they go to `Documents\My Games\American McGee's Alice\save\`
+#   (2011 remaster); GDL has no Documents fact, and a guess like `${appDataRoaming}/../../Documents`
+#   breaks with a redirected Documents folder. No installer claims it, so Vortex's fallback puts it
+#   in base/ (where the 2000 game keeps `save/`); # unverified which folder the remaster really uses.
+#   (If its archive has a `save/` folder, base-files claims it and puts it in base/save/.)
+# - Language packs of #1 ask to delete ZZPAK6_MOD.PK3 from the bundle. Vortex can't delete
+#   another mod's file; zzpak6_modfrench.pk3 sorts after zzpak6_mod.pk3, so it loads later and
+#   wins anyway (# unverified in game).
+# - #6 Dreamland's older .exe uploads (archived) are installers, not archives.
+# - Anything no installer claims (e.g. a lone .tga): Vortex's fallback installer copies the
+#   archive, minus one wrapper folder, into the default mod folder, base/ (queryModPath).
+
+game:
+  id: americanmcgeesalice
+  name: "American McGee's Alice"
+  author: Mitaywalle
+  executable: alice.exe
+  requiredFiles: [alice.exe]
+  logo: gameart.webp
+  nexusDomain: americanmcgeesalice
+  # Vortex's default mod folder: .pk3 mods are the norm, and archives no installer matches land here.
+  queryModPath: ${installPath}/base
+
+# nexusmods.com/site/mods/2621. fileGroupId from the v2 GraphQL modFiles(modId: 2621, gameId: 2295)
+# groupId of file 13026 (v0.0.1); the same query gives FAKK2's 8409597.
+nexus:
+  modId: 2621
+  fileGroupId: 8409759
+  displayName: "American McGee's Alice Support for Vortex"
+
+context:
+  basePath: ${installPath}/base
+
+# base/ always exists in a real install; listing it gives the game a setup() step, which also
+# resolves the context early for a folder the user picked by hand (there is no store discovery).
+setup:
+  ensureDirs:
+    - ${basePath}
+
+modTypes:
+  # mods that mirror the folder holding alice.exe: base/ plus files beside the exe
+  - { id: root, name: Game Folder, path: "${installPath}" }
+  # the game data folder, base/: .pk3 archives
+  - { id: base, name: base Folder, path: "${basePath}" }
+
+installers:
+  # An archive that mirrors the game folder: `base/`, `SndDrivers/` or `reshade-shaders/` under any
+  # number of wrapper folders, or files that sit beside alice.exe (proxy DLLs, VorpalFix.ini,
+  # ReShade presets, the co-op launcher). See installGameFolder for what is kept. Lower number
+  # than pk3, so it is tried first: these archives often carry .pk3 files too (#1 file 68, #20),
+  # and pk3 would flatten them and drop the root files.
+  - id: game-folder
+    priority: 20
+    when:
+      any:
+        - { hasFile: "**/base/**" }
+        - { hasFile: "**/SndDrivers/**" }
+        - { hasFile: "**/reshade-shaders/**" }
+        - { hasFile: "**/{alice.exe,winmm.dll,VorpalFix.ini,dinput.dll,dinput.ini,opengl32.dll,xinput1_3.dll,dsound.dll,ReShade.ini,ReShadePreset.ini,*.asi}" }
+        # an unknown library or config (a ReShade preset, #9) only in an archive with nothing for base/
+        - all:
+            - { hasFile: "**/*.{dll,asi,ini}" }
+            - not:
+                any:
+                  - { hasFile: "**/*.{pk3,cfg,urc}" }
+                  - { hasFile: "**/{ai,cams,configs,dialog,fonts,gfx,global,maps,models,pics,scripts,sound,sprites,textures,ui,video,INT,loc,save}/**" }
+    install: { hook: installGameFolder }
+    modType: root
+
+  # .pk3 archives without a game folder: most mods on Nexus. Every .pk3 goes directly into base/
+  # (or base/loc/<LANG>/), and so do .cfg/.urc files and asset folders shipped with it; everything
+  # else is dropped.
+  # See installPk3.
+  - id: pk3
+    priority: 30
+    when: { hasFile: "**/*.pk3" }
+    install: { hook: installPk3 }
+    modType: base
+
+  # What base/ holds besides .pk3: configs (#1 file 30 is autoexec.cfg + config.cfg), menu files
+  # (.urc), and asset folders unpacked from a pk3 (the vanilla pak top folders, plus INT/ and loc/
+  # from the remaster's base/, and save/ where the 2000 game keeps saves). The archive is copied
+  # into base/ minus one shared wrapper folder, the same as Vortex's fallback installer would.
+  - id: base-files
+    priority: 40
+    when:
+      any:
+        - { hasFile: "**/*.{cfg,urc}" }
+        - { hasFile: "**/{ai,cams,configs,dialog,fonts,gfx,global,maps,models,pics,scripts,sound,sprites,textures,ui,video,INT,loc,save}/**" }
+    # Vortex already tries game-folder and pk3 first (lower numbers); this keeps base-files from
+    # claiming their archives wherever priority isn't applied.
+    unless:
+      any:
+        - { hasFile: "**/*.pk3" }
+        - { hasFile: "**/base/**" }
+        - { hasFile: "**/SndDrivers/**" }
+        - { hasFile: "**/reshade-shaders/**" }
+        - { hasFile: "**/{alice.exe,winmm.dll,VorpalFix.ini,dinput.dll,dinput.ini,opengl32.dll,xinput1_3.dll,dsound.dll,ReShade.ini,ReShadePreset.ini,*.asi}" }
+    copy: { stripCommonRoot: true }
+    modType: base
+
+validators:
+  # Hook installers produce no plan in the corpus, so these check which installer claims an archive.
+  # Fails if game-folder goes back to claiming any .ini/.dll (the review's pk3-loss bug).
+  - id: pk3-with-stray-ini-stays-pk3
+    name: A pk3 mod with an unknown .ini/.dll and no root folder or known root file goes to pk3
+    when:
+      all:
+        - { hasFile: "**/*.pk3" }
+        - { hasFile: "**/*.{dll,ini}" }
+        - not:
+            any:
+              - { hasFile: "**/{base,SndDrivers,reshade-shaders}/**" }
+              - { hasFile: "**/{alice.exe,winmm.dll,VorpalFix.ini,dinput.dll,dinput.ini,opengl32.dll,xinput1_3.dll,dsound.dll,ReShade.ini,ReShadePreset.ini,*.asi}" }
+    assert:
+      matched: pk3
+  # Fails if a config-only archive (#1 file 30) is claimed by game-folder or pk3.
+  - id: configs-to-base
+    name: Config-only archives go to base-files
+    when:
+      all:
+        - { hasFile: "**/*.cfg" }
+        - not: { hasFile: "**/*.{pk3,dll,asi,ini}" }
+        - not: { hasFile: "**/{base,SndDrivers,reshade-shaders}/**" }
+    assert:
+      matched: base-files
+
+tests:
+  corpus: nexus
+  cases:
+    # nexusmods.com/americanmcgeesalice/mods/1, file 30
+    - name: config files go into base
+      archive:
+        - autoexec.cfg
+        - config.cfg
+      expect:
+        matched: base-files
+        modType: base
+        # copy plans are relative to the modType folder, base/
+        plan:
+          - autoexec.cfg
+          - config.cfg
+
+    # synthetic: unpacked pk3 contents under a wrapper folder
+    - name: loose asset folders go into base without the wrapper
+      archive:
+        - Face Mod/models/main/alice/alice.tik
+        - Face Mod/textures/alice/face.tga
+      expect:
+        matched: base-files
+        plan:
+          - models/main/alice/alice.tik
+          - textures/alice/face.tga
+
+    # synthetic: an asset folder next to a stray .ini is not a game-folder archive
+    - name: loose asset folders with a readme ini go into base
+      archive:
+        - Mod/models/main/alice/alice.tik
+        - Mod/readme.ini
+      expect:
+        matched: base-files
+        plan:
+          - models/main/alice/alice.tik
+          - readme.ini
+    # The harness doesn't run hook installers (game-folder, pk3), so their routing is tested in
+    # src/hooks.test.ts, and which installer claims an archive by the corpus and validators.

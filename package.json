@@ -1,0 +1,12 @@
+{
+  "name": "vortex-extensions",
+  "private": true,
+  "scripts": {
+    "check": "node tools/check-locales.mjs",
+    "test": "npm run check && node --test vortex-save-page/panel.test.js tools/localization.test.cjs games/watchdogs2/src/tests/watchdogs2-save-games.test.js && vitest run"
+  },
+  "devDependencies": {
+    "i18next": "21.10.0",
+    "vitest": "4.1.12"
+  }
+}
