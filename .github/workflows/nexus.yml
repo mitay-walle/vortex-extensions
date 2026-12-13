@@ -1,0 +1,50 @@
+name: Upload extension to Nexus Mods
+run-name: "${{ inputs.publish && 'Publish' || 'Check' }} ${{ inputs.tag }} for Nexus Mods"
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: GitHub release tag (for example spore-v0.1.3)
+        type: string
+        required: true
+      publish:
+        description: Upload a new version to Nexus Mods (leave off for a dry run)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: nexus-uploads
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify the release ZIP and Nexus destination
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          PUBLISH: ${{ inputs.publish }}
+        run: python3 tools/nexus-release.py
+      - name: Upload verified ZIP
+        if: inputs.publish && steps.check.outputs.ready == 'true'
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2 # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          file_id: ${{ steps.check.outputs.group }}
+          filename: ${{ steps.check.outputs.filename }}
+          version: ${{ steps.check.outputs.version }}
+          display_name: ${{ steps.check.outputs.title }}
+          category: main
+          archive_existing_version: false
+          allow_mod_manager_download: true
+          primary_mod_manager_download: true
+          update_mod_version: true

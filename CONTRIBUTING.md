@@ -109,4 +109,11 @@ Verify index.js, info.json, localization.js and locales at the archive root. The
 
 For live testing, record the original Vortex profile, deployment method and pending changes. Install the ZIP, restart Vortex and use a disposable profile. Check discovery, language switching, Save Games visibility and real mods for each supported layout. Compare staged and deployed files. Launch the game, confirm the expected effects and inspect fresh game, loader, Vortex and crash logs. Restore and verify the original deployment. Report untested editions and blocked checks separately.
 
-Publish a separate release per game only after the Nexus upload. Use a tag such as **spore-v0.1.3**, attach the verified Vortex ZIP and link to the matching Nexus file. Check its version and SHA-256 against the uploaded file. Never publish the combined repository as an installable extension.
+## Publish an update
+
+The [official Nexus upload action](https://github.com/Nexus-Mods/upload-action) updates an existing file. For a new game, upload the first version on Nexus and add its site mod ID and file group ID to [the verifier](tools/nexus-release.py).
+
+1. Create a GitHub prerelease for one game with a tag such as **spore-v0.1.4**. Attach exactly one tested ZIP with the matching version.
+2. Under **Actions → Upload extension to Nexus Mods → Run workflow**, select **main**, enter the tag and leave the upload box unchecked. Check the destination, version and SHA-256.
+3. To publish, configure the repository secret `NEXUSMODS_API_KEY` and rerun with the box checked. The workflow requires a newer version and updates the primary download and mod version.
+4. Verify the file on Nexus, add its link to the GitHub release and mark the release stable.
