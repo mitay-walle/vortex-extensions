@@ -34,6 +34,20 @@ Source and published builds can differ. For example, the Mafia II project here b
 
 Watch Dogs 2, Max Payne and XCOM have game-specific save adapters. Other games currently offer folder access only. Some installer errors and technical messages still appear in English.
 
+## How we test extensions in Vortex
+
+We test the ZIP a player would install. Our maintainers use a Vortex MCP connection to repeat the steps below. Contributors can use the equivalent Vortex controls. Report automated checks, live Vortex checks and observed gameplay separately.
+
+1. **Record the starting state.** Run `get_status` before making changes. Record the game edition, executable, active profile, staging and download folders, deployment method and pending changes. Use a clean test installation and a disposable profile. Protect existing saves and loose files. See [Nexus Mods’ guidance on isolated testing](https://github.com/Nexus-Mods/Vortex/blob/master/RELEASES.md#for-extension-developers).
+2. **Map the supported layouts.** Check discovery and manual folder selection for each store and edition. Read mod authors’ instructions and inspect real archives, including dependencies, optional files and mixed layouts. For each mod type, record a sample URL, version, file ID, expected destination and visible effect in game. Document unsupported cases. See [Developing a game extension](https://github.com/Nexus-Mods/Vortex/wiki/How-to-develop-a-game-extension).
+3. **Build and verify the ZIP.** Run the [build and tests](#build-from-source), then [verify the extracted package](CONTRIBUTING.md#verify-the-package). Our build adds localization and Save Games to the extension. Running GDL alone skips that step. Check that `index.js` and `info.json` sit at the archive root. See [Packaging a game extension](https://github.com/Nexus-Mods/Vortex/wiki/How-to-package-a-game-extension).
+4. **Install in Vortex.** Drop the ZIP into Extensions, restart when idle and reconnect with `get_status`. Confirm discovery and the active profile. Check English and Russian labels, errors and cancellation. Verify that Save Games appears only for the target game. Where supported, test backups, imports and restores on disposable copies and check that previews follow the selected save.
+5. **Deploy real mods.** Install a sample and its dependencies for each distinct layout. Wait for installation, enable the test set, resolve conflicts and run `deploy_mods`. Compare staged files with the paths and contents on disk. Test incompatible variants separately. Remove synthetic fixtures before launching. See [Testing a game extension](https://github.com/Nexus-Mods/Vortex/wiki/How-to-test-a-game-extension).
+6. **Check gameplay and logs.** Record the time, run `launch_game`, load into gameplay and confirm each expected effect. After every run, inspect fresh game, loader and Vortex logs, crash reports and Windows events. Record missing logs. If a check fails, compare with a clean run and isolate the mod or dependency.
+7. **Restore and report.** Switch back to the original profile, restore its deployment and verify the resulting files. Report results by edition and mod type. Mark anything blocked or unobserved, including gameplay if only the launch request succeeded. Redact personal paths and account details.
+
+For releases, follow the [Nexus Mods upload guide](https://github.com/Nexus-Mods/Vortex/wiki/How-to-upload-an-extension-to-nexus). We mirror each published ZIP in a separate GitHub release after checking its version and SHA-256 against the Nexus file report.
+
 ## Build from source
 
 Use Node.js 22.20 or newer, pnpm and Git. ZIP packaging uses Windows PowerShell. Run these commands from the repository root. Spore, Galactic Adventures, Bloodborne and Max Payne can skip the GDL setup.
