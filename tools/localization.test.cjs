@@ -44,7 +44,7 @@ test('each built extension registers its own resources after initialization', as
   });
   const i18n = i18next.createInstance();
   await i18n.init({ lng: 'ru', fallbackLng: 'en', nsSeparator: ':::', keySeparator: '::' });
-  for (const id of fs.readdirSync('games')) {
+  for (const id of require('./game-ids.cjs')) {
     const dist = path.resolve('games', id, 'dist');
     const ns = require(path.join(dist, 'info.json')).namespace;
     assert.equal(ns, id);

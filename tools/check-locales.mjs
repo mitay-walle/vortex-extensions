@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { readCatalogs } from './localization.js';
-for (const game of readdirSync('games')) {
+import games from './game-ids.cjs';
+for (const game of games) {
   const catalogs = readCatalogs('games/' + game + '/src/locales', message => {
     console.error(game + '/' + message);
     process.exitCode = 1;
@@ -11,7 +12,7 @@ for (const game of readdirSync('games')) {
   }
   const src = 'games/' + game + '/src/';
   const files = readdirSync(src).filter(f => /\.(js|ts)$/.test(f) && !f.includes('.test.')).map(f => src + f);
-  if (game.startsWith('spore')) files.push('spore/index.js');
+  if (game === 'spore' || game === 'sporegalacticadventures') files.push('games/spore-base/index.js');
   const english = catalogs.get('en') || {};
   if (english['Move to Trash']) files.push('vortex-save-page/save-game-manager.js');
   for (const file of files) {

@@ -4,11 +4,11 @@ Start with the [build setup](README.md#build-from-source) through the GDL build 
 
 ## Choose a layout
 
-Every directory in [games](games) represents one installable extension. Match its folder name to the stable Vortex game ID. The build uses that ID as the translation namespace.
+Each installable extension has a directory under [games](games) named after its stable Vortex game ID. The build discovers directories containing `game.yaml` or `info.json`. Run `node tools/game-ids.cjs` to list them.
 
-- **GDL** is the default for a new ID. [Mafia II](games/mafia2/game.yaml) shows routing, tests and a TypeScript hook. The [GDL entry point](tools/gdl-entry.js) registers localization and the folder-only Save Games page.
+- **GDL** is the default for a new ID. [Mafia II](games/mafia2/game.yaml) shows routing, tests and a TypeScript hook. The [GDL entry point](tools/gdl-entry.js) registers the folder-only Save Games page.
 - **Native or hybrid extensions** need an explicit branch in [the build script](tools/build.mjs). A new src/index.js alone will be ignored. See [Max Payne](games/maxpayne/src/index.js) for native registration and [XCOM](games/xcom/src/index.js) for a native wrapper around GDL. Include each runtime dependency and asset. Exclude tests and research files.
-- **Spore** and **Galactic Adventures** share [one entry point and icon](spore). Their [base game](games/spore) and [expansion](games/sporegalacticadventures) directories hold separate definitions, artwork, metadata and catalogs. Build both IDs after changing shared code.
+- **Spore** and **Galactic Adventures** share [one entry point and icon](games/spore-base). Their [base game](games/spore) and [expansion](games/sporegalacticadventures) directories hold separate definitions, artwork, metadata and resources. Build both IDs after changing shared code.
 
 ## Try a minimal extension
 
@@ -61,13 +61,12 @@ Expect a verified doccheck-savegames page, a ZIP under **games/doccheck/out/** a
 1. **Verify discovery.** Check each store, edition and standalone release. Record evidence for IDs, executables, required files, mod roots and save locations. Test manual selection. Leave unverified store IDs out. Keep the Nexus game domain distinct from the extension’s site mod ID.
 2. **Design installers from real archives.** Read the authors’ instructions. Record a sample URL, version, file ID, archive tree, destination, dependencies, ordering and expected effect for each type. Include mixed layouts, alternatives, unsupported files and manual steps. Preserve existing mod type IDs on updates.
 3. **Write the declaration.** Use the [pinned GDL reference](https://github.com/Nexus-Mods/game-description-language/blob/9e6981d903a160d05199c7646ecf5633ec460e61/README.md) for stores, routing and validators. Supply the actual logo file if declared. Add tests.cases for declarative routes and src/hooks.test.ts for custom hooks. Compare any corpus results with the actual mod count and report fetch failures.
-4. **Localize the interface.** Create complete src/locales/en.json and ru.json catalogs using the [translation guide](TRANSLATING.md). Include the shared page labels and mod type names. Native entry points call require('./localization').register(context) once. Use api.translate(key, { ns: api.NAMESPACE, replace }) in callbacks. Keep IDs, paths and internal choices stable. Test translated confirmations and cancellation.
-5. **Integrate saves.** Register exactly one game-scoped [shared page](vortex-save-page/save-game-manager.js). The default GDL wrapper provides safe folder access. For verified formats, wire a game-specific [configuration and adapter](games/maxpayne/src/save-game-config.js) instead of the folder-only registration. Test live folders, backups, installed packs and restores on disposable copies. Check for embedded or companion screenshots and document the result. Verify the shared page supports the preview before promising it.
-6. **Update the lists.** Add a row to the [downloads table](README.md#download-an-extension) and a catalog link to [Games](TRANSLATING.md#games). Mark unpublished games WIP. Keep private paths, credentials, game data and user saves out of the pull request.
+4. **Integrate saves.** Register exactly one game-scoped [shared page](vortex-save-page/save-game-manager.js). The default GDL wrapper provides safe folder access. For verified formats, wire a game-specific [configuration and adapter](games/maxpayne/src/save-game-config.js) instead of the folder-only registration. Test live folders, backups, installed packs and restores on disposable copies. Check for embedded or companion screenshots and document the result. Verify the shared page supports the preview before promising it.
+5. **Update the README.** Add a row to the [downloads table](README.md#download-an-extension). Mark unpublished games WIP. Keep private paths, credentials, game data and user saves out of the pull request.
 
 ## Verify the package
 
-Replace doccheck with the real ID. Build every game before running the [full suite](README.md#build-from-source). The localization tests load each built entry point. GitHub’s translation workflow checks catalogs only.
+Replace doccheck with the real ID. Build every game before running the [full suite](README.md#build-from-source). The full suite loads each built entry point.
 
 ~~~powershell
 $id = 'doccheck'

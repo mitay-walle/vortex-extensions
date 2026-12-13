@@ -3,11 +3,10 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import localization from './localization.js';
+import games from './game-ids.cjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const gdl = path.resolve(process.env.GDL_DIR || path.join(root, 'gdl'));
-const games = fs.readdirSync(path.join(root, 'games'), { withFileTypes: true })
-  .filter(entry => entry.isDirectory()).map(entry => entry.name);
 const id = process.argv[2];
 if (!games.includes(id)) throw Error('Choose a game: ' + games.join(', '));
 process.chdir(path.join(root, 'games', id));
@@ -22,7 +21,7 @@ if (id === 'bloodborne' || id === 'maxpayne') {
   copy(id === 'bloodborne' ? 'gameart.png' : 'gameart.jpg');
   for (const file of fs.readdirSync('src')) if (file.endsWith('.js')) copy('src/' + file);
 } else if (id === 'spore' || id === 'sporegalacticadventures') {
-  for (const file of ['game.js', 'gameart.png', 'info.json', '../../spore/index.js', '../../spore/modapi-launcher.png']) copy(file);
+  for (const file of ['game.js', 'gameart.png', 'info.json', '../spore-base/index.js', '../spore-base/modapi-launcher.png']) copy(file);
 } else {
   execFileSync(process.execPath, [path.join(gdl, 'dist/cli.js'), 'build'], { stdio: 'inherit' });
   fs.rmSync('dist/index.js.map', { force: true });
