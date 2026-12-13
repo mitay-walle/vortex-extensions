@@ -1,6 +1,30 @@
 # Create a Vortex game extension
 
-Start with the [build setup](README.md#build-from-source) through the GDL build step. Run commands from the repository root in PowerShell. Use a branch for your changes.
+Run these commands in PowerShell from the repository root. See [Nexus Mods’ VS Code setup](https://github.com/Nexus-Mods/vortex-api/issues/35) for editor configuration.
+
+## Build from source
+
+Use Node.js 22.20 or newer, pnpm and Git. ZIP packaging uses Windows PowerShell. Run these commands from the repository root. Spore, Galactic Adventures, Bloodborne and Max Payne can skip the GDL setup.
+
+~~~powershell
+pnpm install --frozen-lockfile
+git clone https://github.com/Nexus-Mods/game-description-language.git gdl
+git -C gdl checkout 9e6981d903a160d05199c7646ecf5633ec460e61
+pnpm --dir gdl install --frozen-lockfile
+pnpm --dir gdl build
+node tools/build.mjs watchdogs2 --package
+~~~
+
+Replace watchdogs2 with the folder name under games. The build regenerates that game's dist directory. The ZIP goes into its out directory.
+
+To run all tests, build every game first. The full suite requires GDL.
+
+~~~powershell
+node tools/game-ids.cjs | ForEach-Object { node tools/build.mjs $_ }
+pnpm test
+~~~
+
+The tests use a simulated Vortex host. Test the packaged ZIP in Vortex before a release.
 
 ## Choose a layout
 
@@ -66,7 +90,7 @@ Expect a verified doccheck-savegames page, a ZIP under **games/doccheck/out/** a
 
 ## Verify the package
 
-Replace doccheck with the real ID. Build every game before running the [full suite](README.md#build-from-source). The full suite loads each built entry point.
+Replace doccheck with the real ID. Build every game before running the [full suite](#build-from-source). The full suite loads each built entry point.
 
 ~~~powershell
 $id = 'doccheck'

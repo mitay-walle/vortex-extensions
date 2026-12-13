@@ -4,7 +4,7 @@ Game support extensions for the Vortex mod manager.
 
 ## Download an extension
 
-Choose your game and download its ZIP. Open **Extensions** in Vortex, drop the ZIP into the installer and restart when prompted. **WIP** means the extension is still in development.
+Drop the downloaded ZIP into **Extensions** in Vortex and restart when prompted. **WIP** means work in progress.
 
 | Game | Nexus Mods | Vortex ZIP |
 | --- | --- | --- |
@@ -19,50 +19,13 @@ Choose your game and download its ZIP. Open **Extensions** in Vortex, drop the Z
 | XCOM Enemy Unknown / Enemy Within | WIP | — |
 | ZanZarah | WIP | — |
 
-Each [release](https://github.com/mitay-walle/vortex-extensions/releases) mirrors one published Nexus file. Use the named ZIP under **Assets**. GitHub’s automatic source archives contain the whole repository and cannot be installed in Vortex.
+## Test a local extension in Vortex
 
-## Development builds
+Use this method instead of installing through **Extensions**.
 
-See [Create a game extension](CONTRIBUTING.md) for a working example and a verification checklist.
+1. Close Vortex. Press **Win + R**, open `%APPDATA%\Vortex\Plugins` and create a folder for the extension, such as `game-spore`.
+2. Extract the ZIP or copy the **contents** of `games/spore/dist/` into that folder. You should see `game-spore\index.js` and `game-spore\info.json` directly inside it.
+3. Start Vortex. Check **Extensions**, then open **Games** and select **Manage** for your game.
+4. In **Mods**, install and enable a test mod. Click **Deploy Mods**, launch the game and check that the mod works.
 
-Source and published builds can differ. For example, the Mafia II project here builds 0.0.1, while the published extension is 0.0.5. Merging a pull request does not publish a Nexus Mods release.
-
-Watch Dogs 2, Max Payne and XCOM have game-specific save adapters. Other games currently offer folder access only.
-
-## How we test extensions in Vortex
-
-We test the ZIP a player would install. Our maintainers use a Vortex MCP connection to repeat the steps below. Contributors can use the equivalent Vortex controls. Report automated checks, live Vortex checks and observed gameplay separately.
-
-1. **Record the starting state.** Run `get_status` before making changes. Record the game edition, executable, active profile, staging and download folders, deployment method and pending changes. Use a clean test installation and a disposable profile. Protect existing saves and loose files. See [Nexus Mods’ guidance on isolated testing](https://github.com/Nexus-Mods/Vortex/blob/master/RELEASES.md#for-extension-developers).
-2. **Map the supported layouts.** Check discovery and manual folder selection for each store and edition. Read mod authors’ instructions and inspect real archives, including dependencies, optional files and mixed layouts. For each mod type, record a sample URL, version, file ID, expected destination and visible effect in game. Document unsupported cases. See [Developing a game extension](https://github.com/Nexus-Mods/Vortex/wiki/How-to-develop-a-game-extension).
-3. **Build and verify the ZIP.** Run the [build and tests](#build-from-source), then [verify the extracted package](CONTRIBUTING.md#verify-the-package). Use the repository build to include the native entry point and Save Games page. Check that `index.js` and `info.json` sit at the archive root. See [Packaging a game extension](https://github.com/Nexus-Mods/Vortex/wiki/How-to-package-a-game-extension).
-4. **Install in Vortex.** Drop the ZIP into Extensions, restart when idle and reconnect with `get_status`. Confirm discovery and the active profile. Check dialogs, errors and cancellation. Verify that Save Games appears only for the target game. Where supported, test backups, imports and restores on disposable copies and check that previews follow the selected save.
-5. **Deploy real mods.** Install a sample and its dependencies for each distinct layout. Wait for installation, enable the test set, resolve conflicts and run `deploy_mods`. Compare staged files with the paths and contents on disk. Test incompatible variants separately. Remove synthetic fixtures before launching. See [Testing a game extension](https://github.com/Nexus-Mods/Vortex/wiki/How-to-test-a-game-extension).
-6. **Check gameplay and logs.** Record the time, run `launch_game`, load into gameplay and confirm each expected effect. After every run, inspect fresh game, loader and Vortex logs, crash reports and Windows events. Record missing logs. If a check fails, compare with a clean run and isolate the mod or dependency.
-7. **Restore and report.** Switch back to the original profile, restore its deployment and verify the resulting files. Report results by edition and mod type. Mark anything blocked or unobserved, including gameplay if only the launch request succeeded. Redact personal paths and account details.
-
-For releases, follow the [Nexus Mods upload guide](https://github.com/Nexus-Mods/Vortex/wiki/How-to-upload-an-extension-to-nexus). We mirror each published ZIP in a separate GitHub release after checking its version and SHA-256 against the Nexus file report.
-
-## Build from source
-
-Use Node.js 22.20 or newer, pnpm and Git. ZIP packaging uses Windows PowerShell. Run these commands from the repository root. Spore, Galactic Adventures, Bloodborne and Max Payne can skip the GDL setup.
-
-~~~powershell
-pnpm install --frozen-lockfile
-git clone https://github.com/Nexus-Mods/game-description-language.git gdl
-git -C gdl checkout 9e6981d903a160d05199c7646ecf5633ec460e61
-pnpm --dir gdl install --frozen-lockfile
-pnpm --dir gdl build
-node tools/build.mjs watchdogs2 --package
-~~~
-
-Replace watchdogs2 with the folder name under games. The build regenerates that game's dist directory. The ZIP goes into its out directory.
-
-To run all tests, build every game first. The full suite requires GDL.
-
-~~~powershell
-node tools/game-ids.cjs | ForEach-Object { node tools/build.mjs $_ }
-pnpm test
-~~~
-
-The tests use a simulated Vortex host. Test the packaged ZIP in Vortex before a release.
+[Official Vortex testing guide](https://github.com/Nexus-Mods/Vortex/wiki/How-to-test-a-game-extension) · [VS Code setup](https://github.com/Nexus-Mods/vortex-api/issues/35) · [Build an extension](CONTRIBUTING.md#build-from-source)
