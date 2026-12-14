@@ -2,11 +2,18 @@
   "name": "vortex-extensions",
   "private": true,
   "scripts": {
+    "lint": "eslint .",
     "check": "node tools/check-locales.mjs",
     "test": "npm run check && node --test vortex-save-page/panel.test.js tools/localization.test.cjs games/watchdogs2/src/tests/watchdogs2-save-games.test.js && vitest run"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "globals": "^16.5.0",
     "i18next": "21.10.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0",
     "vitest": "4.1.12"
   }
 }
