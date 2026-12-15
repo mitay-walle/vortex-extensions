@@ -52,7 +52,7 @@ test('each built extension registers its own resources after initialization', as
     const api = { NAMESPACE: ns, getI18n: () => i18n, translate: i18n.t.bind(i18n), onAsync() {} };
     const context = {
       api, once: fn => callbacks.push(fn), registerModType: (...args) => types.push(args[5]),
-      registerTest() {}, registerAction() {}, registerGame() {}, registerInstaller() {}, registerMerge() {}, registerMainPage() {},
+      registerTest() {}, registerAction() {}, registerStartHook() {}, registerGame() {}, registerInstaller() {}, registerMerge() {}, registerMainPage() {},
     };
     require(path.join(dist, 'index.js')).default(context);
     assert.equal(i18n.hasResourceBundle('ru', ns), false);

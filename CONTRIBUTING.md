@@ -113,7 +113,7 @@ Get-ChildItem "$check/locales"
 
 Verify index.js, info.json, localization.js and locales at the archive root. The verifier executes the extension with a simulated host. Run it only on trusted code. Remove the temporary verification directory after review.
 
-For live testing, record the original Vortex profile, deployment method and pending changes. Install the ZIP, restart Vortex and use a disposable profile. Check discovery, language switching, Save Games visibility and real mods for each supported layout. Compare staged and deployed files. Launch the game, confirm the expected effects and inspect fresh game, loader, Vortex and crash logs. Restore and verify the original deployment. Report untested editions and blocked checks separately.
+For live testing, record the original Vortex profile, deployment method and pending changes. Install the ZIP, restart Vortex and use a disposable profile. Check discovery, language switching, Save Games visibility and real mods for each supported layout. In classic and modern Vortex, verify that save details expand by default on first selection and that users can collapse and reopen the pane. Compare staged and deployed files. Launch the game, confirm the expected effects and inspect fresh game, loader, Vortex and crash logs. Restore and verify the original deployment. Report untested editions and blocked checks separately.
 
 ## Publish an update
 

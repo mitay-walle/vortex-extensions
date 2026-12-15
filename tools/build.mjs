@@ -34,6 +34,9 @@ if (id === 'bloodborne' || id === 'maxpayne') {
     for (const file of fs.readdirSync('src')) {
       if (file.endsWith('.js') && !file.endsWith('.test.js')) copy('src/' + file);
     }
+  } else if (id === 'zanzarahthehiddenportal') {
+    copy('../../tools/gdl-entry.js');
+    for (const file of ['index.js', 'fixer.js', 'merge.js', 'state-hooks.js', 'state-data.js', 'save-game-config.js', 'progress.js', 'diagnostics.js', 'window.js', 'ZanWindow.cs', 'controls.js', 'ui-cache.js', 'resolution.js', 'LICENSE-Albeoris.txt']) copy('src/' + file);
   } else copy('../../tools/gdl-entry.js', 'index.js');
 }
 const info = JSON.parse(fs.readFileSync('dist/info.json', 'utf8'));

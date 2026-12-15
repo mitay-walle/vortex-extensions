@@ -44,6 +44,7 @@ function createSaveGameOperations(config, userDataPath, documents) {
             accountPath: account.path,
             accountLabel: account.label,
             localPlayer: account.localPlayer,
+            sourceName: account.sourceName,
             progress: await scanCache.readProgress(filePath, save),
           });
         }

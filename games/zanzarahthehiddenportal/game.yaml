@@ -6,9 +6,30 @@
 # Windows Play (3 each). Nexus coverage 1/3. # unverified: #3 audio and
 # full layouts of #1 and #4, whose instructions are used for hook tests.
 # #1 install Mod files only, #3 text/audio overlays, #4 external interactive
-# patcher (user must select zanthp.exe, never patch it during deployment).
+# patcher remains optional. Configs/ZanZarah-Widescreen.json holds three modes.
+# Optional Configs/ZanZarah-Overhaul.json supplies verified UX patches. UI scaling stays in base.
+# Amy's exploration camera uses equal horizontal and vertical orbit radii.
+# Steam Fixer 28a6f0af: Alt+Tab on supported Steam builds, HUD when all
+# modes are 16:9. Install the upstream ZIP as a mod to choose one localization.
+# No bundled third-party executable, wrapper replacement or startup script.
+# Steam 743506 checks Data/_fb0x02.fbs on activation, deploy, purge and launch.
+# English labels require four matching control strings. Overhaul stores Amy Y and auto-load separately.
+# The prelude fills the viewport. UI Upscale 2.0 extends settings scaling to the menu stack.
+# The default preset uses WASD, Space and Q/E. Migrate original bindings only once.
+# Game logs live in System/Logs and native faults in System/Trace_*.log.
+# src/resolution.js ports Albeoris/ZanzarahResolutionPatcher (MIT), with an
+# exact-build Steam FOV delta and ZZRP v1 metadata. Retail table scan unverified.
+# In-game Amy Y shares the verified resolution backup. Steam 743506
+# only. DirectInput labels are mapped from scan codes. The character controller
+# at +0xfc uses the inverted Y multiplier, leaving fairy controls at +0x148 alone.
+# Save/_0000.dat (Funatics header, 517 bytes, sc_2800) has no recognized
+# embedded thumbnail, slot companion or separate preview directory. One slot observed.
+# Save progress uses current scene, inventory and visited areas for milestones.
+# The percentage displayed by the game is map exploration, not story completion.
+# Steam uses ../Save/_%04d.dat. Restore original slots with a profile backup.
+# System/Saves contains settings. Keep installed save packs outside live slots.
 gdl: 1
-version: 0.0.1
+version: 0.0.67
 game:
   id: zanzarahthehiddenportal
   name: "ZanZarah: The Hidden Portal"

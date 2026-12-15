@@ -1,0 +1,222 @@
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const gameId = 'zanzarahthehiddenportal';
+const folder = 'Configs/ZanMerge';
+const bundle = 'System/ZanScripts/ZanMerge.cjs';
+const approved = 'c5f9ce873e64d6d2ef7b45fadb8ac87a439f5c8f66af4b2301de634998d37073';
+const mixedTables = '8c4d7b9aaa50ac3732472e275690c951a49b14c3abfe63280646ff9356ec7b5e';
+const linkedQuests = '78d6853c2a4e4d84a36010c5117b2b2cf1502571fa9c2fbb64a6467e96bcc85a';
+const saveRulesOnly = '48ad5900228505368536f4293d10d4ffa852f7c726a3a1476d7cf5a4e446c4e5';
+const scenesOnly = 'e25eace4ab9a69b493dcbe097195659beca8b0fee09f3243fcc169d181d94c1c';
+const recordsOnly = '51ea5c30071d96a0d1880fe9c09ff1473708eabe132fba2571fccc7f3cd15b1b';
+const previous = '6475fc51db330b80f6093ed1c541137f07d57c85d9e73dfac89613efca6ed8ba';
+const idPattern = /^[a-z0-9][a-z0-9.-]{0,63}$/;
+const version = /^\d{1,7}\.\d{1,7}\.\d{1,7}$/;
+const sceneName=/^s[cd]_\d{4}( - [\p{L} ]+)?$/u;
+const target = /^(?:Data\/_fb0x0[1-6]\.fbs|Resources\/(?:Textures\/(?:[\w-]+\/)*[\w-]+\.(?:bmp|dds)|Audio\/(?:[\w-]+\/)*[\w-]+\.wav))$/i;
+const digest = data => crypto.createHash('sha256').update(data).digest('hex');
+function bytes(file,limit) {
+  const stat=fs.lstatSync(file);
+  if (!stat.isFile() || stat.size>limit) throw Error(path.basename(file));
+  return fs.readFileSync(file);
+}
+function source(file) {
+  return JSON.parse(new (require('node:util').TextDecoder)('utf-8',{fatal:true}).decode(bytes(file,16*1024*1024)));
+}
+function describe(mod) {
+  const outputs=new Set(), markers=new Set();
+  function table(db) {
+    if (!Number.isInteger(db)||db<1||db>6) throw Error('db');
+    outputs.add('Data/_fb0x0'+db+'.fbs');
+  }
+  if(mod.database?.add!==undefined&&!Array.isArray(mod.database.add))throw Error('records');
+  for(const r of mod.database?.sequence||[]) {
+    table(r.db);
+    markers.add(r.db+'-sequence');
+  }
+  for(const scene of mod.scenes||[]) {
+    if(typeof scene.name!=='string'||!sceneName.test(scene.name)||scene.name.length>90||scene.name.endsWith(' ')||
+       !/^[a-f0-9]{64}$/.test(scene.sha256)||!Array.isArray(scene.edits)||!scene.edits.length)throw Error('scene');
+    outputs.add('Resources/Worlds/'+scene.name+'.scn');
+    const prefix='trigger-'+digest(scene.name.toLowerCase()).slice(0,20)+'-';
+    for(const e of scene.edits) {
+      if(typeof e.key!=='string'||!/^(0|[1-9]\d{0,9}):(0|[1-9]\d{0,4})$/.test(e.key))throw Error('trigger');
+      markers.add(prefix+e.key.replace(':','-'));
+    }
+  }
+  for(const r of mod.database?.add||[]) {
+    table(r.db);
+    const key=r.db+'-'+r.uid+'-record';
+    if(typeof r.uid!=='string'||!/^[A-F0-9]{8}$/.test(r.uid)||!/^[A-F0-9]{8}$/.test(r.template)||markers.has(key))throw Error('record');
+    markers.add(key);
+  }
+  for(const c of mod.database?.changes||[]) {
+    table(c.db);
+    if(!/^[A-F0-9]{8}$/.test(c.uid)||!/^[a-zA-Z0-9]{1,48}$/.test(c.key))throw Error('field');
+    markers.add(c.db+'-'+c.uid+'-'+c.key);
+  }
+  for(const s of mod.scripts||[]) {
+    if(!/^[45]-[A-F0-9]{8}-[1-5]$/.test(s.id))throw Error('script');
+    const [db,uid,j]=s.id.split('-');
+    table(Number(db));
+    markers.add(db+'-'+uid+'-'+(db==='4'?'use':['','trigger','init','update','defeated','victorious'][j]));
+  }
+  if(mod.state!==undefined) {
+    if(!Array.isArray(mod.state)||!mod.state.length)throw Error('state');
+    outputs.add('Configs/ZanState.rules');
+  }
+  for(const h of mod.handlers||[]) {
+    if(h.quest!==undefined) {
+      if(h.event!=='NpcInteraction'||!/^[A-F0-9]{8}$/.test(h.uid))throw Error('quest');
+      markers.add('5-'+h.uid+'-quest');
+      if(h.quest?.defeat) {
+        const uid=h.quest.defeat.uid;
+        if(typeof uid!=='string'||!/^[A-F0-9]{8}$/.test(uid)||uid===h.uid)throw Error('quest target');
+        markers.add('5-'+uid+'-quest');
+        outputs.add('Configs/ZanState.rules');
+      }
+    }
+    table(h.event==='ItemUsed'?4:5);
+    if(h.event==='NpcModelReady'&&/^[A-F0-9]{8}$/.test(h.uid))markers.add('5-'+h.uid+'-init');
+  }
+  for(const a of mod.assets||[]) {
+    if(typeof a.name!=='string'||!target.test(a.name)||!/^Resources\//i.test(a.name))throw Error('asset');
+    outputs.add(a.name);
+    markers.add(path.basename(a.name)+'-'+digest(a.name.toLowerCase()).slice(0,12));
+  }
+  if(mod.version!==1||!outputs.size||markers.size>4096)throw Error('source');
+  return {outputs:[...outputs],markers};
+}
+
+// Only dedicated source archives opt in. Never capture Tools' embedded examples.
+function install(files,dir,t) {
+  const candidates=files.filter(f=>!/(^|[\\/])(system|resources|data|configs)[\\/]/i.test(f)&&
+    /\.(events|zan|zanmod)\.json$/i.test(f));
+  if(!candidates.length)return;
+  try {
+    const file=candidates[0],parts=file.split(/[\\/]/);
+    if(candidates.length!==1||parts.some(p=>!p||/:|[. ]$/.test(p))||
+       files.some(f=>f!==file&&!/[\\/]$|\.(txt|md)$/i.test(f)))throw Error('archive');
+    const mod=source(path.join(dir,...parts));
+    const id=mod.modId??parts.at(-1).toLowerCase().replace(/\.(events|zan|zanmod)\.json$/,'');
+    const release=mod.release??'1.0.0';
+    if(typeof id!=='string'||!idPattern.test(id)||!version.test(release))throw Error('id');
+    const {markers}=describe(mod);
+    const instructions=[
+      {type:'copy',source:file,destination:folder+'/'+id+'.json'},
+      {type:'attribute',key:'logicalFileName',value:'zanmerge.'+id},
+      {type:'attribute',key:'version',value:release},
+      {type:'setmodtype',value:'root'},
+      {type:'rule',rule:{type:'requires',reference:{fileExpression:'ZanZarah-Modding-Tools-*'}}},
+    ];
+    for(const [dep,min] of Object.entries(mod.requires||{})) {
+      if(!idPattern.test(dep)||!version.test(min)||dep===id)throw Error('requirement');
+      instructions.push({type:'rule',rule:{type:'requires',reference:{logicalFileName:'zanmerge.'+dep,versionMatch:'>='+min}}});
+    }
+    // Shared filenames expose collisions in Vortex's normal rule editor.
+    for(const marker of markers)instructions.push({type:'generatefile',destination:folder+'/Fields/'+marker+'.claim',data:id});
+    return {instructions};
+  } catch (error) {
+    if(error.code==='ERR_ENCODING_INVALID_ENCODED_DATA')return {instructions:[{type:'error',value:'fatal',source:t('Save the patch source as UTF-8.')} ]};
+    return {instructions:[{type:'error',value:'fatal',source:t('Use one valid ZanZarah patch source per archive.')} ]};
+  }
+}
+
+function compile(sorted,staging,root,deployed,t) {
+  const mods=sorted.filter(m=>m.type==='root'&&m.installationPath).map(m=>{
+    const dir=path.resolve(staging,m.installationPath);
+    if(path.dirname(dir).toLowerCase()!==path.resolve(staging).toLowerCase())throw Error('Invalid staging path');
+    const excluded=new Set((m.fileOverrides||[]).map(f=>path.resolve(f).toLowerCase()));
+    return {dir,allows:rel=>!excluded.has(path.resolve(root,rel).toLowerCase())};
+  });
+  const locate=rel=>mods.findLast(m=>m.allows(rel)&&fs.existsSync(path.join(m.dir,rel)));
+  const tools=locate(bundle);
+  const code=tools&&bytes(path.join(tools.dir,bundle),262144);
+  const legacy=code&&digest(code)===previous;
+  const records=code&&digest(code)===recordsOnly;
+  const scenes=code&&digest(code)===scenesOnly;
+  const saveRules=code&&digest(code)===saveRulesOnly;
+  if(!code||(!legacy&&!records&&!scenes&&!saveRules&&digest(code)!==linkedQuests&&digest(code)!==mixedTables&&digest(code)!==approved))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
+  // Only compile the verified bytes. Never require third-party files from staging.
+  const engine={exports:{}};
+  require('node:vm').compileFunction(code.toString('utf8'),['require','module','__dirname'])(require,engine,__dirname);
+  const entries=[];
+  for(const m of mods) {
+    const dir=path.join(m.dir,folder);
+    if(!fs.existsSync(dir))continue;
+    for(const name of fs.readdirSync(dir).sort()) {
+      if(!/^[a-z0-9][a-z0-9.-]{0,63}\.json$/i.test(name))continue;
+      const mod=source(path.join(dir,name));
+      if(saveRules&&mod.handlers?.some(h=>h.quest?.defeat))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
+      if((legacy||records||scenes)&&(mod.state||mod.handlers?.some(h=>h.quest!==undefined||h.when!==undefined)))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
+      if((legacy&&mod.database?.add!==undefined)||((legacy||records)&&(mod.scenes||mod.database?.sequence)))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
+      describe(mod);
+      entries.push({name,mod});
+    }
+  }
+  function readBase(rel) {
+    const world=rel.startsWith('Resources/Worlds/')&&rel.endsWith('.scn')&&sceneName.test(rel.slice(17,-4));
+    if(!world&&!target.test(rel))throw Error('Invalid merge target');
+    const replacement=locate(rel);
+    const file=path.join(root,rel);
+    const backup=file+'.vortex_backup';
+    const base=replacement?path.join(replacement.dir,rel):fs.existsSync(backup)?backup:file;
+    if(base===file&&deployed.has(path.normalize(rel).toLowerCase()))throw Error(t('Missing original game file')+' · '+rel);
+    return bytes(base,33554432);
+  }
+  return engine.exports.merge(root,entries,readBase).files;
+}
+
+function register(context,selectors,util,t) {
+  const {api}=context;
+  let profileId,session;
+  context.once(()=>api.onAsync('will-deploy',async id=>{profileId=id;}));
+  context.registerMerge((game,discovery)=>{
+    if(game.id!==gameId)return;
+    const state=api.getState();
+    const staging=selectors.installPathForGame(state,gameId);
+    const root=discovery.path;
+    const profile=state.persistent.profiles[profileId]||selectors.activeProfile(state);
+    const enabled=Object.values(state.persistent.mods[gameId]||{}).filter(m=>profile?.modState?.[m.id]?.enabled);
+    session={root,staging,enabled,deployed:new Set(),outputs:[]};
+    return {
+      filter(file) {
+        const rel=path.relative(staging,file).split(path.sep).slice(1).join('/');
+        if(/^Configs\/ZanMerge\/Fields\/[^/]+\.claim$/i.test(rel)){session.outputs=[];return true;}
+        if(!/^Configs\/ZanMerge\/[a-z0-9][a-z0-9.-]{0,63}\.json$/i.test(rel))return false;
+        session.outputs=describe(source(file)).outputs;
+        return true;
+      },
+      baseFiles(previous=[]) {
+        session.deployed=new Set(previous.map(f=>path.normalize(f.relPath).toLowerCase()));
+        // Use the backup as input to avoid copying an old deployed symlink.
+        return session.outputs.map(out=>({in:path.join(root,out)+'.vortex_backup',out:path.normalize(out)}));
+      },
+    };
+  },async (file,out)=>{
+    const s=session;
+    if(!s.outputs.length)return;
+    try {
+      if(!s.files) {
+        const sorted=await util.sortMods(gameId,s.enabled,api);
+        s.files=compile(sorted,s.staging,s.root,s.deployed,t);
+      }
+      for(const name of s.outputs) {
+        const key=Object.keys(s.files).find(rel=>rel.toLowerCase()===name.toLowerCase());
+        const data=s.files[key];
+        if(!data)throw Error(t('No merged output')+' · '+name);
+        const dest=path.join(out,key);
+        await fs.promises.mkdir(path.dirname(dest),{recursive:true});
+        await fs.promises.writeFile(dest,data);
+      }
+    } catch(err) {
+      const invalid=/^(\d-[A-F0-9]{8}-\w+) Unsupported character (U\+[A-F0-9]+) for (windows-125[12])$/.exec(err.message);
+      const detail=invalid?t('Character cannot be saved in the selected encoding.')+' '+invalid.slice(1).join(' '):err.message;
+      api.sendNotification({id:'zan-merge',type:'error',message:t('ZanZarah merge failed')+' · '+detail});
+      throw err;
+    }
+  },'root');
+}
+module.exports={register,install,describe,compile};

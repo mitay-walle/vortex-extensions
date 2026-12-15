@@ -1,0 +1,295 @@
+'use strict';
+const fs = require('fs').promises;
+const path = require('path');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
+const { selectors, util } = require('vortex-api');
+const {inspect, parse, patch, stock} = require('./resolution');
+const controls = require('./controls');
+const gameId = 'zanzarahthehiddenportal';
+const run = promisify(execFile);
+const system = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
+const options = { windowsHide: true, timeout: 10000 };
+
+async function ensureClosed(message) {
+  const { stdout } = await run(path.join(system, 'tasklist.exe'), ['/FO','CSV','/NH'], options);
+  if (/^"(zanthp|zanzarah)\.exe"/im.test(stdout)) throw Error(message || 'Close ZanZarah before changing the game executable.');
+}
+
+function translator(api) {
+  return (key, replace) => api.translate?.(key, { ns:api.NAMESPACE, replace }) ?? key;
+}
+
+async function read(file) {
+  const info = await fs.lstat(file);
+  if (!info.isFile() || info.nlink !== 1 || info.size > 64*1024*1024)
+    throw Error('Expected a standalone zanthp.exe. Disable mods supplying the executable first.');
+  return fs.readFile(file);
+}
+
+async function snapshot(root) {
+  const file = path.join(root, 'System', 'zanthp.exe');
+  const backup = file + '.vortex-resolution.bak';
+  const current = await read(file);
+
+  let original;
+  try { original = await read(backup); }
+  catch (err) { if (err.code !== 'ENOENT') throw err; }
+  const { clean, flags, oldPreset } = controls.split(current, original);
+  const state = inspect(clean);
+  if ((flags.menu || flags.labels || flags.invert) && !state.supported) throw Error('Unsupported game build.');
+  if (original && !original.equals(clean)) {
+    // Restore only if this backup reproduces the entire active executable.
+    const expected = patch(original, state.modes, state.existingFov);
+    if (!clean.equals(expected)) throw Error('zanthp.exe has changed outside Vortex. Check the original backup before proceeding.');
+  }
+  return { file, backup, current, original, state, flags, clean, oldPreset };
+}
+
+async function commit(session, next) {
+  const { file, backup, current, original } = session;
+  await ensureClosed();
+  if (original && !(await read(backup)).equals(original)) throw Error('Backup changed. Reopen the dialog.');
+  if (!original) await fs.writeFile(backup, current, { flag: 'wx' });
+  if (!(await read(backup)).equals(original || current)) throw Error('Backup verification failed.');
+  const temp = file + '.vortex-' + require('crypto').randomBytes(8).toString('hex') + '.tmp';
+  await fs.writeFile(temp, next, { flag: 'wx' });
+  try {
+    if (!(await read(temp)).equals(next)) throw Error('Patch verification failed.');
+    if (!(await read(file)).equals(current)) throw Error('zanthp.exe changed. Reopen the dialog.');
+    await fs.rename(temp, file);
+  } finally {
+    await fs.unlink(temp).catch(err => { if (err.code !== 'ENOENT') throw err; });
+  }
+}
+
+// A backup also records that the default layout has already been offered.
+// Never replace a user's later choice, even when they return to arrow keys.
+async function initializeBindings(root, oldPreset) {
+  const file = path.join(root,'Configs','game.cfg');
+  const backup = file+'.vortex-bindings.bak';
+  const repairBackup = file+'.vortex-bindings-v2.bak';
+  let initialized = false;
+  let current;
+  try {
+    try { await fs.lstat(repairBackup); return; }
+    catch (err) { if (err.code !== 'ENOENT') throw err; }
+    try { await fs.lstat(backup); initialized = true; if (!oldPreset) return; }
+    catch (err) { if (err.code !== 'ENOENT') throw err; }
+    const info = await fs.lstat(file);
+    if (!info.isFile() || info.nlink!==1 || info.size>65536) return;
+    current = await fs.readFile(file);
+  } catch (err) { if (err.code==='ENOENT') return; throw err; }
+  const repaired = oldPreset && controls.modernBindings(current,true);
+  if (repaired) return commit({file,backup:repairBackup,current},repaired);
+  const next = !initialized && controls.modernBindings(current);
+  if (next) await commit({file,backup,current},next);
+}
+
+async function hasTools(root) {
+  // Keep the installed Tools 1.0 pair compatible during the UI Upscale update.
+  // Never mix bridge and renderer files from different builds.
+  const legacy = {
+    'ZanBridge.dll':'9C75EF014C885E67E2C809FDC72AD0A24B0FC1F15599C4EC798D4E4602441C49',
+    'ZanUI.dll':'A46863DCABBF7B5BA87506283AC1A1F51FA5E5AFD0F2ECE539D49127CF63772F',
+  };
+  const versions = {
+    'ZanBridge.dll':'A57BC904836B22A3518352B060C2CB0F955F99E4FF57474BF4D0DEE9BC7A61C2',
+    'ZanUI.dll':'6B033F31FB0AB215E1A8A655A31CF760FCF455A77A1E3227495367E982B2D4C2',
+  };
+  try {
+    await fs.access(path.join(root,'Configs','ZanUI','Overview.json'));
+    const studio = {
+      'ZanBridge.dll':'A1D5767DF862175912D770DA24B53FD1C017A6F57F2F12A145AC1D8416DA8C8A',
+      'ZanUI.dll':'44D4F460DD965408EB52D1A3D8118DD0599A82E66605EB41EB56BFC165EAF102',
+    };
+    const kit = {
+      'ZanBridge.dll':'560E6A2708F52E4F836EB1A2749710F0AEEF19A05CE9C02BDF834AC06BC1113C',
+      'ZanUI.dll':'BA3C557D5CE9B39EBFECA093B70F5CEEB5AE62A1037EC1E68C98735C3CE61336',
+    };
+    const modalPair={"ZanBridge.dll": "9520081112F9E6407A3256B6EDCD69B9F3B9A62262B50B8CA0F7AACEA5DAA9FE", "ZanUI.dll": "946D92297BF23D5EC1B2D8E66F3A98804C0D8718103078F97C865AC143A82A4B"};
+    const horizontalPair={"ZanBridge.dll": "539B347A3F4AC12E1F107E0E2913677DFF4CA1BD6141FF4ABC39E98FAA16C3DC", "ZanUI.dll": "1AFE5B964981CDD3F75854D827EAC51FF2006C7D20A4F1FBF1B52B07FBC36FD8"};
+    const pointerPair={"ZanBridge.dll": "B9271BB494B297551DB51EC1510D0CCAF75E784A524D9D03071006543EC6DCE2", "ZanUI.dll": "491EDAD3E548E773CCA5520F6F83C7D421E87A7A374815A0076BD3B8633B5598"};
+    let pointer=true, horizontal=true, modal=true, current=true, previous=true, designer=true, paired=true;
+    for (const [name,sha] of Object.entries(versions)) {
+      const file = path.join(root,'System',name);
+      if ((await fs.stat(file)).size > 1024*1024) return false;
+      const hash = require('crypto').createHash('sha256').update(await fs.readFile(file)).digest('hex').toUpperCase();
+      pointer = pointer && (hash === pointerPair[name] ||
+        (name === 'ZanUI.dll' && hash === '05539B4970DAB265AAAF14A836956F1DB17DE0C263E521548DAFE634F22D6E8C'));
+      horizontal = horizontal && hash === horizontalPair[name];
+      modal = modal && hash === modalPair[name];
+      paired = paired && (hash === kit[name] || (name === 'ZanUI.dll' &&
+        ['E84616837F41C5296021F68B5C4E5350B08619473D17A694515E76C56B0F8169',
+         '63DD3D53D8266A073A13D6F0722648A282C41BEC9BE341392D01361BBD4BDAD0',
+         '70338AAE0CE8EBFE6E9CDF69CF1B7F0732546DEBE66B6B6C543DA572008C24BC',
+         '9E92FF4941C1DE6FF727D8E3BBC526C7CA2D87CD5A3A2054DB54649C4D7BBC10',
+         '224AD02082AF5C95FA45161276395074F0ECFA0D2B9A9F8E72FB31B6E1780578',
+         '26A10E74E8F7639FD2D1ACD968A327DE69C8E6B275B063B4A4CB76CF5B272753',
+         '5B838746FDEA1C89B6DCED4FC9F50A8E7CB5E5E62C90754F00AF21DD9FD53FC9',
+         '96FEFD4BE84880380144287B551FDBB622687992E9AB056F87DADC1557FDF729',
+         '2290407AC4021B97F7621DD10791590E503EEE7ED2F852E2F3B8960853BA5EFD',
+         '039DF47BCFE185623EBD753BD3AFDA3476A7FF3C0004793E9DF5094287CC5CEE'].includes(hash)));
+      current = current && hash === sha;
+      previous = previous && hash === legacy[name];
+      designer = designer && (hash === studio[name] ||
+        (name === 'ZanUI.dll' && ['019683A8D34DDEC2BA5AE031DF54BD6F33B30A37B86F02400A6C3943E1268CE9',
+          '1BB3D755B39C362C13DA2D49F3C6094430EC1095A123B3CD29A201860E0951CE',
+          '508E86462D7E6D677CD2BD541F1B99720C3D7C24AF18F475E2BF294F7B4F60A5'].includes(hash)));
+    }
+    return pointer || horizontal || modal || paired || current || previous || designer;
+  } catch (e) { if(e.code==='ENOENT') return false; throw e; }
+}
+
+// Only the approved 1.7/1.7.1 bundle exposes the optional patch engine.
+// Verify and compile the same bytes. Never load a module by a deployed path.
+async function optionalTools(root) {
+  const file=path.join(root,'System','ZanScripts','ZanDeploy.cjs');
+  try {
+    if((await fs.stat(file)).size>262144)return;
+    const bytes=await fs.readFile(file);
+    if(require('crypto').createHash('sha256').update(bytes).digest('hex')!==
+      '6262884354cc3cde8fd0d6f68a08d804635c3abb26cd725b43770d55bc47e73d')return;
+    // 1.7 exports its disk writer by default. Use only its buffer API.
+    const source=bytes.toString('utf8').split('const deployModule=')[0];
+    return require('node:vm').compileFunction(source+'\nreturn controlsModule;',['require'])(require);
+  } catch(err) { if(err.code!=='ENOENT')throw err; }
+}
+
+async function autoFlags(root, invert) {
+  let labels = false;
+  try {
+    const file = path.join(root,'Data','_fb0x02.fbs');
+    const info = await fs.stat(file);
+    if (info.isFile() && info.size <= 16*1024*1024) labels = controls.englishUI(await fs.readFile(file));
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  let overhaul;
+  try {
+    const file = path.join(root,'Configs','ZanZarah-Overhaul.json');
+    if ((await fs.stat(file)).size <= 128 * 1024)
+      overhaul = await fs.readFile(file);
+  } catch (err) { if (err.code !== 'ENOENT') throw err; }
+  const engine=controls.approved(overhaul) ? await optionalTools(root) : undefined;
+  const menu=!!engine;
+  const keep=new Set();
+  const fullUI=await controls.detectFullUI(root,keep);
+  return {engine,keep,invert:menu && invert, labels, menu, overhaul, display:true, tools:await hasTools(root), state:await require('./state-hooks').available(root),
+    verbose:await require('./state-hooks').available(root,true),
+    upscale:await controls.detectUpscale(root), fullUI,duel:await controls.detectDuel(root,fullUI)};
+}
+
+// Optional per-install preset, independent of the Vortex profile and UI language.
+// Once selected, the in-game video menu controls which slot is active.
+async function syncControls(root) {
+  await ensureClosed();
+  const session = await snapshot(root);
+  if (!session.state.supported) return;
+  let base = session.clean;
+  let modes = session.state.modes;
+  const preset = path.join(root,'Configs','ZanZarah-Widescreen.json');
+  let customModes = false;
+  try {
+    modes = parse(JSON.parse(await fs.readFile(preset,'utf8')));
+    customModes = true;
+    if (!session.state.existingFov || modes.join() !== session.state.modes.join()) {
+      base = patch(session.original || base, modes, true);
+    }
+  } catch (err) { if (err.code !== 'ENOENT') throw err; }
+  const flags = await autoFlags(root,session.flags.invert);
+  // The UI hooks live in the Steam display section. A fresh game has no
+  // widescreen preset. Keep all three existing modes when creating it.
+  if (flags.upscale && base === session.clean && !session.state.existingFov) {
+    base = patch(session.original || base, modes, true);
+  }
+  // Remove only the exact temporary stock-mode layout on UI removal.
+  if (!customModes && !flags.upscale && session.flags.upscale && session.original &&
+      base === session.clean && modes.join() === stock.join() &&
+      base.equals(patch(session.original, modes, true))) base = session.original;
+  const next = controls.compose(base, flags, modes, flags.engine);
+  if (flags.menu) await initializeBindings(root,session.oldPreset);
+  if (!next.equals(session.current)) await commit(session,next);
+}
+
+function init(context) {
+  const { api } = context;
+  const discovery = () => selectors.discoveryByGame(api.getState(), gameId);
+  const rootPath = () => discovery()?.path;
+  const diagnostics = require('./diagnostics');
+  const saves = require('./save-game-config')(rootPath, () => ensureClosed('Close ZanZarah before restoring saves.'), () => discovery()?.store);
+  const extension = Object.create(context);
+  Object.defineProperty(extension, 'registerGame', { value(game) {
+    const file = 'System/Studio/Studio.exe';
+    // Link deployment checks source-prefixed paths. Exclude compiler inputs there too.
+    game.details={...game.details,ignoreDeploy:[...(game.details?.ignoreDeploy||[]),
+      path.join('**','Configs','ZanMerge','**','*')]};
+    game.supportedTools = [...(game.supportedTools || []), {
+      id:'zanzarah-studio', name:'ZanZarah Studio', relative:true,
+      executable:()=>file, requiredFiles:[file,'System/Studio/Studio.cmd','System/Studio/IDE/studio.cjs'],
+    }];
+    context.registerGame(game);
+  }});
+  Object.defineProperty(extension, 'registerInstaller', { value(id, priority, test, install, ...rest) {
+    context.registerInstaller(id, priority, test, async (...args) => {
+      if (args[2] === gameId) {
+        const merged = require('./merge').install(args[0],args[1],translator(api));
+        if (merged) return merged;
+        const plan = await require('./fixer').select(args[0], api, translator(api));
+        if (plan) return plan;
+      }
+      const result = await install(...args);
+      for (const step of result.instructions) {
+        if (step.type !== 'error') continue;
+        const parts = step.source.match(/^(Unsafe path|Duplicate save|Choose one variant before installing): (.*)$/);
+        const t = translator(api);
+        step.source = parts ? t(parts[1]) + ': ' + parts[2] : t(step.source);
+      }
+      return result;
+    }, ...rest);
+  } });
+  require('./gdl-entry').register(extension, saves);
+  const active = () => selectors.activeGameId(api.getState()) === gameId;
+  const t = translator(api);
+  if (context.registerMerge) require('./merge').register(context,selectors,util,t);
+  async function logs() {
+    if (!active() || !rootPath()) return;
+    try { await diagnostics.show(api, rootPath(), t); }
+    catch (err) { api.showErrorNotification(t('Game logs'), err, {allowReport:false}); }
+  }
+  // Serialize activation, deployment and launch notifications. Never write a
+  // running game or trust a stale profile flag over the deployed database.
+  let pending = Promise.resolve();
+  function sync() {
+    pending = pending.then(async () => {
+      if (!active() || !rootPath()) return;
+      await syncControls(rootPath());
+    }).catch(err => {
+      if (err.message === 'Close ZanZarah before changing the game executable.') return;
+      api.sendNotification({type:'warning', id:'zan-controls-sync', message:t(err.message)});
+    });
+    return pending;
+  }
+  context.registerStartHook(150, 'zanzarah-controls', async input => {
+    if (active() && /^(zanthp|zanzarah)\.exe$/i.test(path.basename(input.executable))) {
+      await sync();
+      const root = rootPath();
+      if (root && active()) require('./window').watchWindow(root, input.executable, () =>
+        api.sendNotification({type:'warning', id:'zan-window', message:t('Could not manage the ZanZarah window.')}));
+    }
+    return input;
+  });
+  context.once(() => {
+    diagnostics.watch(api,active,rootPath,t,logs,undefined,undefined,diagnostics.runtime,dir=>{
+      const state=api.getState(),profile=selectors.activeProfile(state);
+      const enabled=Object.values(state.persistent.mods[gameId]||{}).filter(m=>profile?.modState?.[m.id]?.enabled);
+      return diagnostics.duelSources(dir,selectors.installPathForGame(state,gameId),enabled);
+    });
+    api.events?.on('gamemode-activated', id => { if (id === gameId) return sync(); });
+    for (const event of ['did-deploy','did-purge']) api.onAsync(event, sync);
+    if (api.getState) return sync();
+  });
+  return true;
+}
+module.exports = { default:init };
+

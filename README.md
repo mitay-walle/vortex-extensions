@@ -17,7 +17,7 @@ Drop the downloaded ZIP into **Extensions** in Vortex and restart when prompted.
 | Spore Galactic Adventures | [Nexus Mods](https://www.nexusmods.com/site/mods/2424) |
 | Watch Dogs 2 | [Nexus Mods](https://www.nexusmods.com/site/mods/2622) |
 | XCOM Enemy Unknown / Enemy Within | WIP |
-| ZanZarah | WIP |
+| ZanZarah | [Nexus Mods](https://www.nexusmods.com/site/mods/2745) |
 
 ## Test a local extension in Vortex
 
@@ -29,3 +29,9 @@ Use this method instead of installing through **Extensions**.
 4. In **Mods**, install and enable a test mod. Click **Deploy Mods**, launch the game and check that the mod works.
 
 [Official Vortex testing guide](https://github.com/Nexus-Mods/Vortex/wiki/How-to-test-a-game-extension) · [VS Code setup](https://github.com/Nexus-Mods/vortex-api/issues/35) · [Build an extension](CONTRIBUTING.md#build-from-source)
+
+### Save Games line endings
+
+Keep JavaScript in `vortex-save-page/` in UTF-8 with LF line endings on every platform. The repository's `.gitattributes` pins LF on checkout. Packaging copies the shared modules byte for byte. A CRLF copy in an old build fails verification even if the code is identical.
+
+If verification reports a mismatch, compare the affected file with the shared source. Preserve any code changes, save the shared source with LF and rebuild with `node tools/build.mjs <game-id> --package`. Extract the ZIP into an empty directory and run `node vortex-save-page/verify.js <extracted-directory>` from the repository root. Verify the extracted bytes unchanged.

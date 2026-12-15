@@ -1,0 +1,2 @@
+# The release verifier compares shared Save Games modules byte for byte.
+/vortex-save-page/*.js text eol=lf

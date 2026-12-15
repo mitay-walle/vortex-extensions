@@ -68,7 +68,7 @@ function createSaveFilter(options, label, emptyLabel, dataId) {
 }
 
 
-function saveAttributes(renderRowActions, t, openModPage, filters = {}) {
+function saveAttributes(renderRowActions, t, openModPage, filters = {}, formatDetails) {
   const attributes = [
     {
       id: 'source',
@@ -132,7 +132,9 @@ function saveAttributes(renderRowActions, t, openModPage, filters = {}) {
       isToggleable: true,
       filter: TableTextFilter === undefined ? undefined : new TableTextFilter(true),
       calc: save => save.progressLabel,
-      customRenderer: save => e('span', { style: { display: 'block', textAlign: 'left' } }, save.progressLabel),
+      customRenderer: (save, detail) => e('span', {
+        style: { display: 'block', textAlign: 'left', whiteSpace: detail ? 'pre-line' : undefined },
+      }, detail && formatDetails ? formatDetails(save.progress, t) : save.progressLabel),
       placement: 'both',
       isDefaultVisible: true,
       isSortable: true,
@@ -371,7 +373,7 @@ function useSaveSource(active, read, apply, reportError) {
 }
 
 function SaveGamesPage(props) {
-  const api = props.context.api;
+  const api = props.getSaveApi();
   const config = props.config;
   const adapter = config.adapter;
   const gameId = config.gameId;
@@ -751,7 +753,7 @@ function SaveGamesPage(props) {
       ...save,
       id: `live:${encodeURIComponent(save.path)}`,
       kind: 'live',
-      source: save.localPlayer ? t('Local game') : versionNameForSave(save),
+      source: save.localPlayer ? t(save.sourceName || 'Local game') : versionNameForSave(save),
       unit: save.accountLabel,
       unitId: JSON.stringify(['live', save.accountPath, save.versionId]),
       unitPath: save.accountPath,
@@ -789,6 +791,13 @@ function SaveGamesPage(props) {
       progressLabel: formatProgressLabel(save.progress, t),
     }))),
   ];
+  if (config.formatUnit) {
+    for (const save of tableData) {
+      save.unit = config.formatUnit(save, t);
+      // Different characters can share a folder or pack. Keep grouping stable across languages.
+      save.unitId = JSON.stringify([save.unitId, save.progress?.name]);
+    }
+  }
   const rowsById = makeSaveRows(tableData.map(save => ({
     ...save,
     sourceDisplay: groupBy === 'source' ? '' : save.source,
@@ -944,7 +953,7 @@ function SaveGamesPage(props) {
     data: rowsById,
     staticElements: saveAttributes(renderRowActions, t, openModPage, {
       source: sourceFilter, unit: units.filter, unitLabels: units.labels,
-    }),
+    }, config.formatProgressDetails),
     actions: bulkActions,
     hasActions: false,
     multiSelect: true,
@@ -1085,13 +1094,16 @@ function registerSaveGamePage(context, config) {
     pageTitle: config.pageTitle || 'Saves',
     defaultVersionId: config.defaultVersionId || config.versions[0]?.id,
   };
+  // Keep the extension API out of the host's page context and prop copies.
+  const api = context.api;
+  const getSaveApi = () => api;
   context.registerMainPage(config.icon || 'savegame', pageConfig.menuTitle, SaveGamesPage, {
     priority: pageConfig.priority ?? 50,
     id: pageConfig.pageId,
     group: pageConfig.group || 'per-game',
-    newLayout: () => isModernSaveLayout(context.api.getState()),
-    visible: () => selectors.activeGameId(context.api.store.getState()) === pageConfig.gameId,
-    props: () => ({ context, config: pageConfig }),
+    newLayout: () => isModernSaveLayout(api.getState()),
+    visible: () => selectors.activeGameId(api.store.getState()) === pageConfig.gameId,
+    props: () => ({ getSaveApi, config: pageConfig }),
   });
 }
 

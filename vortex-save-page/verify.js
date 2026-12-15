@@ -35,7 +35,9 @@ function verify(folder) {
       assert.equal(typeof component, 'function');
       assert.equal(options.group, 'per-game');
       assert.ok(options.id);
-      const config = options.props?.().config;
+      const props = options.props();
+      assert.equal(props.getSaveApi(), api, 'Save Games must retain the extension API');
+      const config = props.config;
       assert.equal(config?.gameId, active);
       let base;
       require(path.resolve(folder, 'save-game-manager.js')).registerSaveGamePage({
