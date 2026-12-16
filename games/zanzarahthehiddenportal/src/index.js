@@ -3,7 +3,7 @@ const fs = require('fs').promises;
 const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
-const { selectors, util } = require('vortex-api');
+const { selectors, util, actions } = require('vortex-api');
 const {inspect, parse, patch, stock} = require('./resolution');
 const controls = require('./controls');
 const gameId = 'zanzarahthehiddenportal';
@@ -251,6 +251,7 @@ function init(context) {
   require('./gdl-entry').register(extension, saves);
   const active = () => selectors.activeGameId(api.getState()) === gameId;
   const t = translator(api);
+  const checkReShade = require('./reshade').register(context,{selectors,actions},active,rootPath,t,ensureClosed);
   if (context.registerMerge) require('./merge').register(context,selectors,util,t);
   async function logs() {
     if (!active() || !rootPath()) return;
@@ -285,9 +286,15 @@ function init(context) {
       const enabled=Object.values(state.persistent.mods[gameId]||{}).filter(m=>profile?.modState?.[m.id]?.enabled);
       return diagnostics.duelSources(dir,selectors.installPathForGame(state,gameId),enabled);
     });
-    api.events?.on('gamemode-activated', id => { if (id === gameId) return sync(); });
+    async function activate() {
+      await sync();
+      await checkReShade(true);
+    }
+    api.events?.on('gamemode-activated', id => id === gameId ? activate() : checkReShade());
     for (const event of ['did-deploy','did-purge']) api.onAsync(event, sync);
-    if (api.getState) return sync();
+    // Let Vortex release its deployment lock before installing dependencies.
+    api.onAsync('did-deploy',async()=>{if(active())setTimeout(()=>checkReShade(true),500);});
+    if (api.getState) return activate();
   });
   return true;
 }

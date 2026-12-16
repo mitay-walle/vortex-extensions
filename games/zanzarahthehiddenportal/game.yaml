@@ -11,7 +11,7 @@
 # Amy's exploration camera uses equal horizontal and vertical orbit radii.
 # Steam Fixer 28a6f0af: Alt+Tab on supported Steam builds, HUD when all
 # modes are 16:9. Install the upstream ZIP as a mod to choose one localization.
-# No bundled third-party executable, wrapper replacement or startup script.
+# Automatically deploy the bundled x86 wrapper as a Vortex mod on clean games.
 # Steam 743506 checks Data/_fb0x02.fbs on activation, deploy, purge and launch.
 # English labels require four matching control strings. Overhaul stores Amy Y and auto-load separately.
 # The prelude fills the viewport. UI Upscale 2.0 extends settings scaling to the menu stack.
@@ -29,7 +29,7 @@
 # Steam uses ../Save/_%04d.dat. Restore original slots with a profile backup.
 # System/Saves contains settings. Keep installed save packs outside live slots.
 gdl: 1
-version: 0.0.67
+version: 0.0.75
 game:
   id: zanzarahthehiddenportal
   name: "ZanZarah: The Hidden Portal"

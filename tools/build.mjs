@@ -35,6 +35,9 @@ if (id === 'bloodborne' || id === 'maxpayne') {
       if (file.endsWith('.js') && !file.endsWith('.test.js')) copy('src/' + file);
     }
   } else if (id === 'zanzarahthehiddenportal') {
+    copy('src/reshade.js');
+    // Bundle only the verified x86 DLLs used by ZanZarah.
+    await createRequire(import.meta.url)(path.resolve('src/reshade.js')).bundleWrapper('dist');
     copy('../../tools/gdl-entry.js');
     for (const file of ['index.js', 'fixer.js', 'merge.js', 'state-hooks.js', 'state-data.js', 'save-game-config.js', 'progress.js', 'diagnostics.js', 'window.js', 'ZanWindow.cs', 'controls.js', 'ui-cache.js', 'resolution.js', 'LICENSE-Albeoris.txt']) copy('src/' + file);
   } else copy('../../tools/gdl-entry.js', 'index.js');

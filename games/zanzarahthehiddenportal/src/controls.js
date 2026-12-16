@@ -165,6 +165,11 @@ const hud = [
   return [pos,data];
 });
 
+// Steam 743506 shares the HUD's 0.75 with the flare fade and atlas V origin.
+// Redirect just those three operands to an unchanged 0.75 in .rdata.
+const flareReads = [[0x174887,'d81d'],[0x1748a3,'d825'],[0x174975,'d905']]
+  .map(([at,op]) => [at,Buffer.from(op+'08655a00','hex')]);
+
 // Steam 743506 only. The FOV section has one mapped page, with the original
 // FOV routine in its first 256 bytes. Extend its virtual size within that page.
 // Offsets in this block are relative to VA 640000, file offset 211000.
@@ -1085,6 +1090,7 @@ const groups = [
   }
 ];
 const sha = data => require('crypto').createHash('sha256').update(data).digest('hex');
+const overhaul1421='629b8950aba701b3e80b11352de75ea234145112640538184b0fe3b368af488e';
 const overhaul1420='acbb01611b8a8b4ebf8b2ef805953c33136aee80e9c1939c17cd0a4347fa917a';
 const overhaul1419='ffcea5abb9ab8b6665bc1635bcc4391a73d3ff889cd0730f78bd728384b272cb';
 const overhaul1418='6ba1926b9d54e5e7382150da706634a8416db55a12b27f9c09b349cc4fe5d62d';
@@ -1106,7 +1112,7 @@ const overhaul14='c3ed547c51088f510ebfdb089d32173224b6471061b9395661e6480d00f25c
 const overhaul13='1ce0db207818d2f01b82171be78ee81a7d4ddecd3d4ea32b2fefbf39a45833fa';
 const overhaul12='2e5ff9f1f5aecf75a0dc8c6a0129ce75c5fcf1bed1e244673c8138d60277b5b7';
 function approved(data) {
-  return data && (data.equals(overhaul) || [overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414,overhaul1412,overhaul1411,overhaul1410,overhaul149,overhaul148,overhaul147,overhaul146,overhaul145,overhaul144,overhaul143,overhaul142,overhaul141,overhaul14,overhaul13,overhaul12,
+  return data && (data.equals(overhaul) || [overhaul1421,overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414,overhaul1412,overhaul1411,overhaul1410,overhaul149,overhaul148,overhaul147,overhaul146,overhaul145,overhaul144,overhaul143,overhaul142,overhaul141,overhaul14,overhaul13,overhaul12,
     '1ff291d09c988e80dd09e00cb82a4d87ccf151a5b92dc04b9487cc9316a002a1'].includes(sha(data)));
 }
 function restoreGroup(image,original,group) {
@@ -1186,7 +1192,14 @@ function restoreNativeRetreat(image) {
 }
 function compose(base,flags,modes,tools) {
   const image=require('./ui-cache').install(composeDisplay(base,flags,modes,tools));
-  if (flags.menu && [overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414].includes(sha(flags.overhaul)) && image.readUInt16LE(0x136)===9) {
+  // Both the built-in display patch and older Tools adapters scale the HUD.
+  if (hud.every(([p,data])=>image.subarray(p,p+data.length).equals(data))) {
+    if (image.readFloatLE(0x1a6508)!==0.75 || flareReads.some(([at,data])=>
+      image.readUInt16LE(at)!==data.readUInt16LE(0) || image.readUInt32LE(at+2)!==0x5a5fcc))
+      throw Error('Unsupported game build.');
+    for (const [at,data] of flareReads) data.copy(image,at);
+  }
+  if (flags.menu && [overhaul1421,overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414].includes(sha(flags.overhaul)) && image.readUInt16LE(0x136)===9) {
     for (const [at,expected,body] of JSON.parse(flags.overhaul).afterCache) {
       if (image.subarray(at,at+expected.length/2).toString('hex')!==expected) throw Error('Unsupported game build.');
       image.write(body,at,'hex');
@@ -1199,7 +1212,7 @@ function composeDisplay(base,flags,modes,tools) {
   if (!tools || !approved(flags.overhaul)) throw Error('Unsupported game build.');
   // The engine still validates the original base package. Only allow the
   // exact reviewed bundle to supply additional post-display byte ranges.
-  const bundle=[overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414,overhaul1412,overhaul1411,overhaul1410,overhaul149,overhaul148,overhaul147,overhaul146,overhaul145,overhaul144,overhaul143,overhaul142,overhaul141,overhaul14,overhaul13,overhaul12].includes(sha(flags.overhaul)) ? JSON.parse(flags.overhaul) : undefined;
+  const bundle=[overhaul1421,overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414,overhaul1412,overhaul1411,overhaul1410,overhaul149,overhaul148,overhaul147,overhaul146,overhaul145,overhaul144,overhaul143,overhaul142,overhaul141,overhaul14,overhaul13,overhaul12].includes(sha(flags.overhaul)) ? JSON.parse(flags.overhaul) : undefined;
   const data=bundle ? Buffer.from(JSON.stringify(bundle.base)+'\n') : flags.overhaul;
   if (!tools.approved(data)) throw Error('Unsupported game build.');
   const out=tools.apply(base,{...flags,overhaul:data,fullUI:undefined},modes);
@@ -1300,7 +1313,10 @@ function split(current, original) {
     if(withLabel)ranges.push([0x212930,0xd0],[0x29b88,5],[0x34262,8]);
     if(withStartup)ranges.push([0x212700,401],[0x1106b,6],[0x1141,6]);
     if(withButton)ranges.push([0x2126a0,96],[0x6974b,6]);
-    const expected=withButton?'974314074a4e216e9b85246a52063b90b0fd8eafbee0f5de0d127dfd52901693'
+    const skipLoading=withButton && current[0x1a4c1a]===0xe9;
+    if(skipLoading)ranges.push([0x1a4c1a,7],[0x212898,97],[0xa3dd5,5],[0xa9eb0,5]);
+    const expected=skipLoading?'1d30d7109153508b2d0b6b63a2098f5b8ff2d9b6f7813249a8374c07405531b8'
+      :withButton?'974314074a4e216e9b85246a52063b90b0fd8eafbee0f5de0d127dfd52901693'
       :withStartup?'5c1b14b0e4cd4532737320c8b92e2ded51a9b754715c818121a612ca405646cd'
       :withLabel?'53654c8fa336701380eacb3db19f5d172394ffbcbada775fac8f30506f926202'
       :withEscape?'e6315f3e6eda947894e8dd3f278902a172e1d01df97117d4243b2513aa9ab812'
@@ -1311,7 +1327,8 @@ function split(current, original) {
     current.writeUInt32LE(0x2bc0,0x2d0);
     current.fill(0,0x212c20,0x213000);
     for(const [at,n] of ranges.slice(2)){
-      if(at===0x212930||at===0x212700||at===0x2126a0)current.fill(0,at,at+n);
+      if(at===0x1a4c1a)current.write('803d57fa610002',at,'hex');
+      else if(at===0x212898||at===0x212930||at===0x212700||at===0x2126a0)current.fill(0,at,at+n);
       else original.copy(current,at,at,at+n);
     }
     callAt(0x65252,0x640ef7).copy(current,0x65252);
@@ -1365,7 +1382,8 @@ function split(current, original) {
     remove(orbit);
     if (!remove(preset)) oldPreset = remove(previousPreset);
     remove(focus);
-    remove(hud);
+    // Earlier widescreen deployments have the HUD edits alone.
+    if (remove(hud)) remove(flareReads);
     flags.labels = remove(labels);
     if (current[flag] <= 1 && (remove(startupLayout) || remove(launchLayout) || remove(navigationLayout) || remove(persistentLayout) || remove(layout) || remove(previousLayout) || remove(previousMenu))) {
       flags.menu = true;

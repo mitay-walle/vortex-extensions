@@ -104,7 +104,7 @@ function host(root:string) {
   expect(studio.executable()).toBe('System/Studio/Studio.exe');
   expect(studio.requiredFiles).toContain('System/Studio/Studio.cmd');
   expect(ctx.registerInstaller).toHaveBeenCalled();
-  expect(ctx.registerAction.mock.calls.filter(args=>args[0]==='mod-icons')).toHaveLength(0);
+  expect(ctx.registerAction.mock.calls.filter(args=>args[0]==='mod-icons').map(args=>args[4])).toEqual(['dgVoodoo2','ReShade']);
   expect(ctx.registerSettings).not.toHaveBeenCalled();
   const launch = ctx.registerStartHook.mock.calls[0][2];
   return { api, launch, watchWindow, activate:ctx.once.mock.calls.at(-1)![0], active:(v:boolean)=>game=v?id:'other',
@@ -303,6 +303,21 @@ it.skipIf(!process.env.ZAN_STEAM_ORIGINAL)('syncs labels at launch and deploymen
       '0000103f','9a99f93e','ec51083f','713d0a3f','5c8f023f','33330b3f','1f85033f','e17a043f']);
     const mixed = compose(original,flags,['640x480',...wide.slice(1)]);
     for (const p of hud) expect(mixed.readUInt32LE(p)).toBe(original.readUInt32LE(p));
+    const previousWide=Buffer.from(english);
+    const standalone=compose(original,{...flags,menu:false},wide);
+    for (const pos of [0x174889,0x1748a5,0x174977]) {
+      expect(original.readUInt32LE(pos)).toBe(0x5a5fcc);
+      expect(mixed.readUInt32LE(pos)).toBe(original.readUInt32LE(pos));
+      for (const image of [standalone,english]) {
+        expect(image.readFloatLE(image.readUInt32LE(pos)-0x400000)).toBe(0.75);
+        expect(image.readFloatLE(0x1a5fcc)).toBe(0.5625);
+      }
+      original.copy(previousWide,pos,pos,pos+4);
+    }
+    expect(controls.split(previousWide,backup).clean.equals(clean)).toBe(true);
+    const brokenFlare=Buffer.from(english);
+    brokenFlare[0x174977]^=1;
+    expect(inspect(controls.split(brokenFlare,backup).clean).supported).toBe(false);
     const partial = Buffer.from(english);
     partial[hud[0]] ^= 1;
     expect(inspect(controls.split(partial,backup).clean).supported).toBe(false);
