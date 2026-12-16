@@ -739,7 +739,7 @@ function upscale(image, restore, title) {
 // match it. Unknown replacements keep the legacy renderer and their own art.
 // These independent sheets can be supplied by Global Mod. Their original
 // constructors must stay paired with the original resource names.
-const independent = new Set(['wiz000','itm000','spl000','col000','hlp003','hlp004']);
+const independent = new Set(['wiz000','itm000','spl000','col000','hlp000','hlp001','hlp002','hlp003','hlp004']);
 // Keep the localized BMS000 originals in place. Select the corresponding
 // optional duel textures only as a complete color, alpha and mipmap set.
 async function detectDuel(root, lang) {
@@ -769,7 +769,8 @@ async function detectFullUI(root,keep=new Set()) {
   }
   try {
     const data=await bytes('ZUI2.json',100000);
-    if(!['93ada2ec929b491cb59335812d22f911ee530004b62bfdc686f9c679206c9e78',
+    if(!['b4f531a237665c6b1b6e93debe086b971d0ff73934d35984e631b1c96c1acf61',
+      '93ada2ec929b491cb59335812d22f911ee530004b62bfdc686f9c679206c9e78',
       '8f6b5290ec1c75a55903e9f2bf8cc56e2c6702afac4fea6a5788d196a5dbf814',
       '9a3f61d73052ed15ea4e5912acd1a21a592da8aa5166fead6644365109b3374f',
       'cbe0eff7367281f046e02ef1a4ba61f95f1c89aa796b5e9d4dab7add46672b41',
@@ -781,7 +782,13 @@ async function detectFullUI(root,keep=new Set()) {
       '91a3f450fc7cec1ef1785ff7c59203262f1841ccb7e945fccc8826360192c967'].includes(digest(data)))return;
     const art=JSON.parse(data);
     let lang='z';
-    for(const a of art.filter(a=>a.target.startsWith('R'))) {
+    // Choose the entire font set by its actual color and mask sheets. Never
+    // substitute Russian glyphs for Ukrainian or partially match a language.
+    const uk=art.find(a=>a.target==='UFN000');
+    if(uk)try {
+      if(digest(await bytes('FNT000T.BMP',4000000))===uk.source[0])lang='u';
+    } catch(e) { if(e.code!=='ENOENT')throw e; }
+    for(const a of art.filter(a=>lang!=='u' && a.target.startsWith('R'))) {
       for(const [i,sha] of a.source.entries()) {
         try {
           if(digest(await bytes(a.name+(i?'M':'T')+'.BMP',4000000))!==sha){
@@ -794,7 +801,9 @@ async function detectFullUI(root,keep=new Set()) {
     }
     for(const a of art) {
       const localized=art.some(b=>b.name===a.name && b.target.startsWith('R'));
-      if(localized && a.target[0]!==lang.toUpperCase())continue;
+      const font=/^FNT00[0-3]$/.test(a.name);
+      const family=lang==='u'&&!font?'z':lang;
+      if(localized && a.target[0]!==family.toUpperCase())continue;
       for(const [i,sha] of a.outputs.entries()) {
         const suffix=(i?'M':'T')+'.BMP';
         if(digest(await bytes(a.target+suffix,16000000))!==sha)return;
@@ -803,7 +812,7 @@ async function detectFullUI(root,keep=new Set()) {
             if(!independent.has(a.name.toLowerCase()))return;
             keep.add(a.name.toLowerCase());
           }
-        } catch(e) { if(e.code!=='ENOENT'||(localized&&lang==='r'))return; }
+        } catch(e) { if(e.code!=='ENOENT'||(localized&&family!=='z'))return; }
       }
     }
     return lang;
@@ -837,7 +846,9 @@ function fullUI(image,restore,lang,keep=new Set(),duel=false) {
     ? image.toString('ascii',offset,offset+6)===name : keep.has(name));
   if(image.length<0x212000 || image.readUInt32LE(0x320)!==(restore?0x900:0x600))return;
   if(restore)lang=image.toString('ascii',0x1c88d8,0x1c88d9);
-  if(lang!=='z' && lang!=='r')return;
+  if(lang!=='z' && lang!=='r' && lang!=='u')return;
+  const fontLang=lang;
+  if(lang==='u')lang='z';
   // The intro also reads LOG000 from Textures/Misc. Only retarget the
   // bitmap sheet constructor. Recognize the original 0.0.2 layout on undo.
   const legacyLogo=restore && image.toString('ascii',0x1c8868,0x1c886e)==='zlo000';
@@ -965,7 +976,7 @@ function fullUI(image,restore,lang,keep=new Set(),duel=false) {
     [0x35d1e,0x1c8858,'cls000',lang+'cl000',true],[0x35d4d,0x1c8848,'cls001',lang+'cl001',true],
     [0x35daa,0x1c8828,'map000','zmp000',true],
     ...[0x35ba6,0x35bd5,0x35c04,0x35c33,0x35c62].map((p,i)=>
-      [p,0x1c88d8-16*i,'fnt00'+i,(i===4?'z':lang)+'fn00'+i,true]),
+      [p,0x1c88d8-16*i,'fnt00'+i,(i===4?'z':fontLang)+'fn00'+i,true]),
   ]){
     if(unchanged(offset,name))continue;
     if(name==='log000' && !legacyLogo) {
@@ -989,7 +1000,7 @@ function fullUI(image,restore,lang,keep=new Set(),duel=false) {
   if(!changes.every(([p,from,to])=>image.subarray(p,p+from.length).equals(restore?to:from)))return;
   for(const [p,from,to] of changes)(restore?from:to).copy(image,p);
   image.writeUInt32LE(restore?0x600:0x900,0x320);
-  return lang;
+  return fontLang;
 }
 
 // Validate complete patch groups before deployment. The same fingerprints
