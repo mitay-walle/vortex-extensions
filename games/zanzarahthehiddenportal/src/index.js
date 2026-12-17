@@ -176,6 +176,7 @@ async function autoFlags(root, invert) {
   const keep=new Set();
   const fullUI=await controls.detectFullUI(root,keep);
   return {engine,keep,invert:menu && invert, labels, menu, overhaul, display:true, tools:await hasTools(root), state:await require('./state-hooks').available(root),
+    fairyGuard:await require('./state-hooks').available(root,'guard'),
     verbose:await require('./state-hooks').available(root,true),
     upscale:await controls.detectUpscale(root), fullUI,duel:await controls.detectDuel(root,fullUI)};
 }
@@ -285,6 +286,12 @@ function init(context) {
       const state=api.getState(),profile=selectors.activeProfile(state);
       const enabled=Object.values(state.persistent.mods[gameId]||{}).filter(m=>profile?.modState?.[m.id]?.enabled);
       return diagnostics.duelSources(dir,selectors.installPathForGame(state,gameId),enabled);
+    },async issue=>{
+      if(!active())return;
+      const state=api.getState(),profile=selectors.activeProfile(state);
+      const staging=selectors.installPathForGame(state,gameId);
+      const message=await require('./merge').blockedMessage(staging,profile?.id,issue,t);
+      api.sendNotification({id:'zan-guard-'+issue.slot,type:'warning',message});
     });
     async function activate() {
       await sync();

@@ -28,7 +28,7 @@ function journal(base) {
     });
     return chain;
   }
-  function launch(root, exe, pid) {
+  function launch(root, exe, pid, onBlocked) {
     const started = Date.now();
     const offsets = new Map();
     let busy = false, closed = false;
@@ -55,6 +55,11 @@ function journal(base) {
             let text = bytes.toString();
             if (text.includes('\ufffd')) text = new TextDecoder('windows-1251').decode(bytes);
             record('output',{name,offset:start,skipped:start-offset,text});
+            if(name==='ZanState.log'&&onBlocked){
+              for(const m of text.matchAll(/event=6 slot=(\d+) load blocked: (?:fairy ([A-F0-9]{8}) saved=(\d+) current=(-?\d+)|unreadable save or fairy table)/g)){
+                onBlocked({slot:Number(m[1])+1,uid:m[2],saved:m[3],current:m[4]});
+              }
+            }
             offsets.set(name,{ino:s.ino,size:start+bytesRead,mtimeMs:s.mtimeMs});
           } finally { await f.close(); }
         } catch (e) {
@@ -455,7 +460,7 @@ async function crashDialog(t,message,trace,event) {
   return result?.response === 0;
 }
 
-function watch(api,active,root,t,open,read=events,readTraces=traces,logger,snapshot) {
+function watch(api,active,root,t,open,read=events,readTraces=traces,logger,snapshot,onBlocked) {
   let duelList;
   let finish;
   let session = 0;
@@ -470,7 +475,7 @@ function watch(api,active,root,t,open,read=events,readTraces=traces,logger,snaps
         const key = Object.keys(after).find(k=>game.test(path.basename(k)));
         const dir = root();
         duelList=dir&&snapshot?Promise.resolve().then(()=>snapshot(dir)).catch(()=>[]):Promise.resolve([]);
-        if (dir && logger) finish = logger.launch(dir,path.basename(key),after[key]?.pid);
+        if (dir && logger) finish = logger.launch(dir,path.basename(key),after[key]?.pid,onBlocked);
       }
       return;
     }

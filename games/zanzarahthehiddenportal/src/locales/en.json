@@ -1,4 +1,7 @@
 {
+  "Slot {{slot}} blocked. Check the save and fairy database.": "Slot {{slot}} blocked. Check the save and fairy database.",
+  "Slot {{slot}} blocked. Restore {{mod}} for fairy {{uid}} and deploy again.": "Slot {{slot}} blocked. Restore {{mod}} for fairy {{uid}} and deploy again.",
+  "Slot {{slot}} blocked. Fairy {{uid}} needs card {{saved}}. Restore the matching campaign or mods.": "Slot {{slot}} blocked. Fairy {{uid}} needs card {{saved}}. Restore the matching campaign or mods.",
   "Fairy portraits require Modding Foundation 1.8.32 or later.": "Fairy portraits require Modding Foundation 1.8.32 or later.",
   "Invalid ZanZarah mod state.": "Invalid ZanZarah mod state.",
   "Use one valid ZanZarah patch source per archive.": "Use one valid ZanZarah patch source per archive.",

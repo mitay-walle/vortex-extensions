@@ -1,4 +1,7 @@
 {
+  "Slot {{slot}} blocked. Check the save and fairy database.": "Слот {{slot}} заблокирован. Проверьте сохранение и таблицу фей.",
+  "Slot {{slot}} blocked. Restore {{mod}} for fairy {{uid}} and deploy again.": "Слот {{slot}} заблокирован. Верните мод {{mod}} для феи {{uid}} и повторите развёртывание.",
+  "Slot {{slot}} blocked. Fairy {{uid}} needs card {{saved}}. Restore the matching campaign or mods.": "Слот {{slot}} заблокирован. Для феи {{uid}} нужна карта {{saved}}. Верните исходную кампанию или моды.",
   "Fairy portraits require Modding Foundation 1.8.32 or later.": "Для портретов фей требуется Modding Foundation 1.8.32 или новее.",
   "Invalid ZanZarah mod state.": "Дополнительные данные не соответствуют сохранению ZanZarah или повреждены.",
   "Use one valid ZanZarah patch source per archive.": "В архиве должен быть один корректный исходник патча ZanZarah.",

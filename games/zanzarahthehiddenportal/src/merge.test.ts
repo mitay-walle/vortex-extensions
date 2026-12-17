@@ -93,3 +93,17 @@ it('isolates portrait sources and exposes shared UID claims',()=>{
     expect(()=>outputsFor({...mod,icons:[{...mod.icons[0],file:'icons/../x.png'}]})).toThrow();
   }finally{rmSync(temp,{recursive:true,force:true});}
 });
+
+it('identifies only the matching fairy reservation in a blocked slot',()=>{
+  const {blockedMessage}=createRequire(import.meta.url)('./merge.js');
+  const {mkdirSync}=createRequire(import.meta.url)('node:fs');
+  const temp=mkdtempSync(join(tmpdir(),'zan-guard-'));
+  try{
+    const path=join(temp,'ZanFairyIds','zanzarahthehiddenportal');
+    mkdirSync(path,{recursive:true});
+    writeFileSync(join(path,'test.json'),JSON.stringify({records:[{uid:'ABCDEF00',number:189,modId:'fairy-b'}]}));
+    const notify=(saved:string)=>blockedMessage(join(temp,'mods'),'test',{uid:'ABCDEF00',slot:1,saved},(_:string,v:any)=>v.mod);
+    expect(notify('189')).toBe('fairy-b');
+    expect(notify('188')).toBeUndefined();
+  }finally{rmSync(temp,{recursive:true,force:true});}
+});

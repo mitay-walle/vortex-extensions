@@ -169,6 +169,18 @@ function packedSheet(root){
   } finally {fs.closeSync(fd);}
 }
 
+function registryPath(staging,profileId){
+  if(!profileId||!/^[\w-]+$/.test(profileId))throw Error('Missing Vortex profile');
+  return path.resolve(staging,'..','ZanFairyIds',gameId,profileId+'.json');
+}
+function blockedMessage(staging,profileId,issue,t){
+  if(!issue.uid)return t('Slot {{slot}} blocked. Check the save and fairy database.',issue);
+  try{
+    const owner=source(registryPath(staging,profileId)).records.find(r=>r.uid===issue.uid&&r.number===Number(issue.saved));
+    if(owner&&idPattern.test(owner.modId))return t('Slot {{slot}} blocked. Restore {{mod}} for fairy {{uid}} and deploy again.',{...issue,mod:owner.modId});
+  }catch{ /* Older saves and campaigns may have no reservations. */ }
+  return t('Slot {{slot}} blocked. Fairy {{uid}} needs card {{saved}}. Restore the matching campaign or mods.',issue);
+}
 function compile(sorted,staging,root,deployed,t,profileId) {
   const mods=sorted.filter(m=>m.type==='root'&&m.installationPath).map(m=>{
     const dir=path.resolve(staging,m.installationPath);
@@ -211,14 +223,13 @@ function compile(sorted,staging,root,deployed,t,profileId) {
     const backup=file+'.vortex_backup';
     const base=replacement?path.join(replacement.dir,rel):fs.existsSync(backup)?backup:file;
     if(rel===sheet&&base===file&&(deployed.has(path.normalize(rel).toLowerCase())||!fs.existsSync(file)))return packedSheet(root);
-    if(base===file&&deployed.has(path.normalize(rel).toLowerCase()))throw Error(t('Missing original game file')+' · '+rel);
+    if(base===file&&deployed.has(path.normalize(rel).toLowerCase()))throw Error(t('Missing original game file')+' В· '+rel);
     return bytes(base,33554432);
   }
   if(!entries.some(e=>e.mod.icons))return engine.exports.merge(root,entries,readBase).files;
   if(!engine.exports.compileProfile)throw Error(t('Fairy portraits require Modding Foundation 1.8.32 or later.'));
-  if(!profileId||!/^[\w-]+$/.test(profileId))throw Error('Missing Vortex profile');
-  const directory=path.resolve(staging,'..','ZanFairyIds',gameId);
-  const registry=path.join(directory,profileId+'.json');
+  const registry=registryPath(staging,profileId);
+  const directory=path.dirname(registry);
   const before=fs.existsSync(registry)?source(registry):undefined;
   const result=engine.exports.compileProfile(root,entries,readBase,before);
   if(result.mapping.records.length&&JSON.stringify(result.mapping)!==JSON.stringify(before)){
@@ -270,7 +281,7 @@ function register(context,selectors,util,t) {
       for(const name of s.outputs) {
         const key=Object.keys(s.files).find(rel=>rel.toLowerCase()===name.toLowerCase());
         const data=s.files[key];
-        if(!data)throw Error(t('No merged output')+' · '+name);
+        if(!data)throw Error(t('No merged output')+' В· '+name);
         const dest=path.join(out,key);
         await fs.promises.mkdir(path.dirname(dest),{recursive:true});
         await fs.promises.writeFile(dest,data);
@@ -278,9 +289,9 @@ function register(context,selectors,util,t) {
     } catch(err) {
       const invalid=/^(\d-[A-F0-9]{8}-\w+) Unsupported character (U\+[A-F0-9]+) for (windows-125[12])$/.exec(err.message);
       const detail=invalid?t('Character cannot be saved in the selected encoding.')+' '+invalid.slice(1).join(' '):err.message;
-      api.sendNotification({id:'zan-merge',type:'error',message:t('ZanZarah merge failed')+' · '+detail});
+      api.sendNotification({id:'zan-merge',type:'error',message:t('ZanZarah merge failed')+' В· '+detail});
       throw err;
     }
   },'root');
 }
-module.exports={register,install,describe,compile,packedSheet};
+module.exports={register,install,describe,compile,packedSheet,blockedMessage};

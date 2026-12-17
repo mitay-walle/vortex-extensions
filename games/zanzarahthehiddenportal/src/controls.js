@@ -1216,7 +1216,7 @@ function compose(base,flags,modes,tools) {
       image.write(body,at,'hex');
     }
   }
-  return flags.state ? require('./state-hooks').install(image,flags.verbose) : image;
+  return flags.state ? require('./state-hooks').install(image,flags.verbose,flags.fairyGuard) : image;
 }
 function composeDisplay(base,flags,modes,tools) {
   if (!flags.menu) return apply(base,flags,modes);
