@@ -1078,7 +1078,8 @@ function compose(base,flags,modes,tools) {
       throw Error('Unsupported game build.');
     for (const [at,data] of flareReads) data.copy(image,at);
   }
-  if (flags.menu && [overhaul1424,overhaul1423,overhaul1422,overhaul1421,overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414].includes(sha(flags.overhaul)) && image.readUInt16LE(0x136)===9) {
+  if (flags.menu && tools?.acceptsPreset?.(flags.overhaul)) tools.finishPreset(image,flags.overhaul);
+  else if (flags.menu && [overhaul1424,overhaul1423,overhaul1422,overhaul1421,overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414].includes(sha(flags.overhaul)) && image.readUInt16LE(0x136)===9) {
     for (const [at,expected,body] of JSON.parse(flags.overhaul).afterCache) {
       if (image.subarray(at,at+expected.length/2).toString('hex')!==expected) throw Error('Unsupported game build.');
       image.write(body,at,'hex');
@@ -1088,6 +1089,7 @@ function compose(base,flags,modes,tools) {
 }
 function composeDisplay(base,flags,modes,tools) {
   if (!flags.menu) return apply(base,flags,modes,tools);
+  if (tools?.acceptsPreset?.(flags.overhaul)) return tools.applyPreset(base,flags,modes);
   if (!tools || !approved(flags.overhaul)) throw Error('Unsupported game build.');
   // The engine still validates the original base package. Only allow the
   // exact reviewed bundle to supply additional post-display byte ranges.
@@ -1201,8 +1203,9 @@ function split(current, original) {
     const plain=skipLoading && current[0x6534d]===0xe9;
     if(plain)ranges.push([0x6534d,10]);
     const skipOption=plain && current[0x6afa2]===0xe8;
-    if(skipOption)ranges.push([0x280,4],[0x1c21f8,24],[0x21268c,20],[0x212921,15],[0x6afa2,5],[0x1a4dc0,94]);
-    const expected=skipOption?'55f904df53b40cf0f2082dfa0ee7782d9481ed67fc2116d626735b46c417ab59':plain?'1ae0a12c7c311ad80844494611d0aeec848839cf67176ddbfcf184d70c697926':skipLoading?'1d30d7109153508b2d0b6b63a2098f5b8ff2d9b6f7813249a8374c07405531b8'
+    const relocated=skipOption && current.readUInt32LE(0x280)===0x1df08;
+    if(skipOption)ranges.push([0x280,4],[relocated?0x1c2ef0:0x1c21f8,24],[0x21268c,20],[0x212921,15],[0x6afa2,5],[0x1a4dc0,94]);
+    const expected=relocated?'8583d03d9e896a8d808043f6ba857eb3299db490619285aa27540bfe59ee074e':skipOption?'55f904df53b40cf0f2082dfa0ee7782d9481ed67fc2116d626735b46c417ab59':plain?'1ae0a12c7c311ad80844494611d0aeec848839cf67176ddbfcf184d70c697926':skipLoading?'1d30d7109153508b2d0b6b63a2098f5b8ff2d9b6f7813249a8374c07405531b8'
       :withButton?'974314074a4e216e9b85246a52063b90b0fd8eafbee0f5de0d127dfd52901693'
       :withStartup?'5c1b14b0e4cd4532737320c8b92e2ded51a9b754715c818121a612ca405646cd'
       :withLabel?'53654c8fa336701380eacb3db19f5d172394ffbcbada775fac8f30506f926202'
@@ -1215,7 +1218,8 @@ function split(current, original) {
     current.fill(0,0x212c20,0x213000);
     for(const [at,n] of ranges.slice(2)){
       // Restore the verified pre-cache dialogue code before checking that layer.
-      if(at===0x6afa2)current.write('d1e883c050',at,'hex');
+      if(relocated && at===0x280)current.writeUInt32LE(0x1def0,at);
+      else if(at===0x6afa2)current.write('d1e883c050',at,'hex');
       else if(at===0x1a4dc0)current.write(
         '8b86fc00000085c0740983f802754c6a04eb026a018b4e10e88c38edff85c0743a80780c00743489c78b571403571c'+
         '83c20a8b4f188b4610538b584029d33b5f1c73118b584429cb3b5f2073075bb802000000c35bb801000000c331c0c3',at,'hex');

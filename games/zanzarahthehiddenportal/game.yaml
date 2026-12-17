@@ -7,7 +7,7 @@
 # full layouts of #1 and #4, whose instructions are used for hook tests.
 # #1 install Mod files only, #3 text/audio overlays, #4 external interactive
 # patcher remains optional. Configs/ZanZarah-Widescreen.json holds three modes.
-# Optional Configs/ZanZarah-Overhaul.json supplies verified UX patches. UI scaling stays in base.
+# Optional Configs/ZanZarah-Overhaul.json selects a Foundation preset. UI scaling stays in base.
 # Amy's exploration camera uses equal horizontal and vertical orbit radii.
 # Steam Fixer 28a6f0af: Alt+Tab on supported Steam builds, HUD when all
 # modes are 16:9. Install the upstream ZIP as a mod to choose one localization.
@@ -29,7 +29,7 @@
 # Steam uses ../Save/_%04d.dat. Restore original slots with a profile backup.
 # System/Saves contains settings. Keep installed save packs outside live slots.
 gdl: 1
-version: 0.0.98
+version: 0.0.99
 game:
   id: zanzarahthehiddenportal
   name: "ZanZarah: The Hidden Portal"

@@ -120,6 +120,7 @@ async function hasTools(root) {
       {'ZanBridge.dll':'5AEA2083167A05A2284F8400DA8BFDDB296961565D45CC14E0316B1A17E16640', 'ZanUI.dll':pointerUI},
       {'ZanBridge.dll':'04AA70E93CEE246DE8A5C703028E1D3070C9D7657A10B7981520F6EAB1034621', 'ZanUI.dll':'837F580FC43778171FAA0D10B2691361396BA9C74BEA5C6ABF3EAC371CB7E02D'},
       {'ZanBridge.dll':'9B8CF1C58B0105849AE7A96F7584C9067CC859870013CB8CC112715F38B7C1AD', 'ZanUI.dll':'837F580FC43778171FAA0D10B2691361396BA9C74BEA5C6ABF3EAC371CB7E02D'},
+      {'ZanBridge.dll':'823C4A8D54DC2F91766C8986A833DF2585C5A4A46FA1014A22E15E48FE957638', 'ZanUI.dll':'FB342B0DE45C70D60AD258A24AADDD86DAF6822686909E24FFD2F29E6AE05F93'},
       {'ZanBridge.dll':'823C4A8D54DC2F91766C8986A833DF2585C5A4A46FA1014A22E15E48FE957638', 'ZanUI.dll':'837F580FC43778171FAA0D10B2691361396BA9C74BEA5C6ABF3EAC371CB7E02D'},
     ];
     let horizontal=true, modal=true, current=true, previous=true, designer=true, paired=true;
@@ -160,7 +161,8 @@ async function optionalTools(root) {
     if((await fs.stat(file)).size>262144)return;
     const bytes=await fs.readFile(file);
     const digest=require('crypto').createHash('sha256').update(bytes).digest('hex');
-    if(!['9d9ec540b98b007aaa952177c7a01ccd29bc03b3f388877f9ee281fdbfd9ed99',
+    if(!['a4b7e17f5f2a49e16856a9ddc07ccb36b43cb394617b169d0fe277e71a080f32',
+         '9d9ec540b98b007aaa952177c7a01ccd29bc03b3f388877f9ee281fdbfd9ed99',
          '6262884354cc3cde8fd0d6f68a08d804635c3abb26cd725b43770d55bc47e73d',
          '212e933640f9864f41fb9e9a8dc7e7b7b41e8e073c4ce35eecf8c0d0966e8043',
          '14697922e9a8f4bd10c2826cc050c9156853228fce0484f99dfe4b9c4cc307f3',
@@ -187,7 +189,7 @@ async function autoFlags(root, invert) {
       overhaul = await fs.readFile(file);
   } catch (err) { if (err.code !== 'ENOENT') throw err; }
   const engine=await optionalTools(root);
-  const menu=!!engine && !!controls.approved(overhaul);
+  const menu=!!engine && (engine.acceptsPreset?.(overhaul) || !!controls.approved(overhaul));
   return {engine,invert:menu && invert, labels, menu, overhaul, display:true, tools:await hasTools(root), state:await require('./state-hooks').available(root),
     fairyGuard:await require('./state-hooks').available(root,'guard'),
     verbose:await require('./state-hooks').available(root,true),

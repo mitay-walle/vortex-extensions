@@ -612,3 +612,25 @@ it('uses native monitor resolution and keeps all slots widescreen without Founda
   expect(desktopModes(3840,2160).at(-1)).toBe('3840x2160');
   expect(desktopModes(0,0)).toBeUndefined();
 });
+
+it.skipIf(!process.env.ZAN_STEAM_ORIGINAL)('composes the Foundation preset alongside English key names without overwriting them',()=>{
+  const src=readFileSync(join(runtime,'ZanDeploy.cjs'),'utf8').split('const deployModule=')[0];
+  const engine=runInThisContext('(function(require){'+src+'\nreturn controlsModule;})')(native);
+  const original=readFileSync(process.env.ZAN_STEAM_ORIGINAL!);
+  const preset=Buffer.from('{"preset":"ux"}');
+  expect(engine.acceptsPreset(preset)).toBe(true);
+  expect(engine.acceptsPreset(Buffer.from('{"preset":"ux","patches":[]}'))).toBe(false);
+  for(const modes of [stock,wide]) for(const labels of [false,true]) {
+    const base=patch(original,modes,true);
+    const flags={tools:true,menu:true,labels,display:true,overhaul:preset};
+    const image=controls.compose(base,flags,modes,engine);
+    if(labels) {
+      const noUx=controls.compose(base,{...flags,menu:false},modes,engine);
+      expect(image.subarray(0x1c2200,0x1c2ef0).equals(noUx.subarray(0x1c2200,0x1c2ef0))).toBe(true);
+      expect(image.readUInt32LE(0x212690)).toBe(0x5c2ef0);
+    }
+    const result=controls.split(image,original);
+    expect(result.flags.labels).toBe(labels);
+    expect(result.clean.equals(base)).toBe(true);
+  }
+});
