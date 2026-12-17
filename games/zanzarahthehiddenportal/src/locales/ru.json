@@ -1,4 +1,5 @@
 {
+  "Fairy portraits require Modding Foundation 1.8.32 or later.": "Для портретов фей требуется Modding Foundation 1.8.32 или новее.",
   "Invalid ZanZarah mod state.": "Дополнительные данные не соответствуют сохранению ZanZarah или повреждены.",
   "Use one valid ZanZarah patch source per archive.": "В архиве должен быть один корректный исходник патча ZanZarah.",
   "Enable the matching ZanZarah Modding Tools for automatic merging.": "Для автоматической сборки включите совместимую версию ZanZarah Modding Tools.",

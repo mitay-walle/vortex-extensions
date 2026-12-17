@@ -5,6 +5,8 @@ const crypto = require('crypto');
 const gameId = 'zanzarahthehiddenportal';
 const folder = 'Configs/ZanMerge';
 const bundle = 'System/ZanScripts/ZanMerge.cjs';
+const sheet='Resources/Bitmaps/WIZ000T.BMP';
+const portraitBuild='ef7dfc14ff81055baf6c6e2f3100c5581341e19090c425090fe89f63701c717e';
 const approved = 'c5f9ce873e64d6d2ef7b45fadb8ac87a439f5c8f66af4b2301de634998d37073';
 const mixedTables = '8c4d7b9aaa50ac3732472e275690c951a49b14c3abfe63280646ff9356ec7b5e';
 const linkedQuests = '78d6853c2a4e4d84a36010c5117b2b2cf1502571fa9c2fbb64a6467e96bcc85a';
@@ -86,6 +88,16 @@ function describe(mod) {
     outputs.add(a.name);
     markers.add(path.basename(a.name)+'-'+digest(a.name.toLowerCase()).slice(0,12));
   }
+  if(mod.icons!==undefined) {
+    if(!Array.isArray(mod.icons)||!mod.icons.length)throw Error('icons');
+    outputs.add(sheet);
+    for(const icon of mod.icons){
+      const marker='portrait-'+icon.uid;
+      if(icon.db!==1||!/^[A-F0-9]{8}$/.test(icon.uid)||typeof icon.file!=='string'||
+         !/^icons\/[\w-]+\.png$/i.test(icon.file)||markers.has(marker))throw Error('icon');
+      markers.add(marker);
+    }
+  }
   if(mod.version!==1||!outputs.size||markers.size>4096)throw Error('source');
   return {outputs:[...outputs],markers};
 }
@@ -97,9 +109,17 @@ function install(files,dir,t) {
   if(!candidates.length)return;
   try {
     const file=candidates[0],parts=file.split(/[\\/]/);
-    if(candidates.length!==1||parts.some(p=>!p||/:|[. ]$/.test(p))||
-       files.some(f=>f!==file&&!/[\\/]$|\.(txt|md)$/i.test(f)))throw Error('archive');
+    if(candidates.length!==1||parts.some(p=>!p||/:|[. ]$/.test(p)))throw Error('archive');
     const mod=source(path.join(dir,...parts));
+    const prefix=parts.slice(0,-1).join('/');
+    const icons=new Map();
+    for(const {file:rel} of mod.icons||[]){
+      const key=(prefix?prefix+'/':'')+rel;
+      const matches=files.filter(f=>f.replace(/\\/g,'/')===key);
+      if(matches.length!==1)throw Error('missing icon');
+      icons.set(matches[0],rel);
+    }
+    if(files.some(f=>f!==file&&!icons.has(f)&&!/[\\/]$|\.(txt|md)$/i.test(f)))throw Error('archive');
     const id=mod.modId??parts.at(-1).toLowerCase().replace(/\.(events|zan|zanmod)\.json$/,'');
     const release=mod.release??'1.0.0';
     if(typeof id!=='string'||!idPattern.test(id)||!version.test(release))throw Error('id');
@@ -111,6 +131,7 @@ function install(files,dir,t) {
       {type:'setmodtype',value:'root'},
       {type:'rule',rule:{type:'requires',reference:{fileExpression:'ZanZarah-Modding-Tools-*'}}},
     ];
+    for(const [src,rel] of icons)instructions.push({type:'copy',source:src,destination:folder+'/Portraits/'+id+'/'+rel});
     for(const [dep,min] of Object.entries(mod.requires||{})) {
       if(!idPattern.test(dep)||!version.test(min)||dep===id)throw Error('requirement');
       instructions.push({type:'rule',rule:{type:'requires',reference:{logicalFileName:'zanmerge.'+dep,versionMatch:'>='+min}}});
@@ -124,7 +145,31 @@ function install(files,dir,t) {
   }
 }
 
-function compile(sorted,staging,root,deployed,t) {
+// Retail Steam DATA_0.PAK uses offsets relative to the end of the directory + 4.
+function packedSheet(root){
+  const fd=fs.openSync(path.join(root,'Resources/DATA_0.PAK'),'r');
+  try {
+    const header=Buffer.alloc(4*1024*1024);
+    const n=fs.readSync(fd,header,0,header.length,0);
+    let at=8,offset,size;
+    const count=header.readUInt32LE(4);
+    if(header.readUInt32LE(0)!==0||count>100000)throw Error('Invalid DATA_0.PAK');
+    for(let i=0;i<count;i++){
+      const len=header.readUInt32LE(at);at+=4;
+      if(len>1024||at+len+8>n)throw Error('Invalid DATA_0.PAK directory');
+      if(header.toString('ascii',at,at+len).replace(/\\/g,'/').toLowerCase()==='../'+sheet.toLowerCase()){
+        offset=header.readUInt32LE(at+len);size=header.readUInt32LE(at+len+4);
+      }
+      at+=len+8;
+    }
+    if(!size||size>33554432)throw Error('Missing '+sheet);
+    const data=Buffer.alloc(size);
+    if(fs.readSync(fd,data,0,size,at+4+offset)!==size)throw Error('Incomplete '+sheet);
+    return data;
+  } finally {fs.closeSync(fd);}
+}
+
+function compile(sorted,staging,root,deployed,t,profileId) {
   const mods=sorted.filter(m=>m.type==='root'&&m.installationPath).map(m=>{
     const dir=path.resolve(staging,m.installationPath);
     if(path.dirname(dir).toLowerCase()!==path.resolve(staging).toLowerCase())throw Error('Invalid staging path');
@@ -138,7 +183,7 @@ function compile(sorted,staging,root,deployed,t) {
   const records=code&&digest(code)===recordsOnly;
   const scenes=code&&digest(code)===scenesOnly;
   const saveRules=code&&digest(code)===saveRulesOnly;
-  if(!code||(!legacy&&!records&&!scenes&&!saveRules&&digest(code)!==linkedQuests&&digest(code)!==mixedTables&&digest(code)!==approved))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
+  if(!code||(!legacy&&!records&&!scenes&&!saveRules&&digest(code)!==linkedQuests&&digest(code)!==mixedTables&&digest(code)!==approved&&digest(code)!==portraitBuild))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
   // Only compile the verified bytes. Never require third-party files from staging.
   const engine={exports:{}};
   require('node:vm').compileFunction(code.toString('utf8'),['require','module','__dirname'])(require,engine,__dirname);
@@ -153,20 +198,38 @@ function compile(sorted,staging,root,deployed,t) {
       if((legacy||records||scenes)&&(mod.state||mod.handlers?.some(h=>h.quest!==undefined||h.when!==undefined)))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
       if((legacy&&mod.database?.add!==undefined)||((legacy||records)&&(mod.scenes||mod.database?.sequence)))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
       describe(mod);
-      entries.push({name,mod});
+      const id=name.slice(0,-5);
+      if(mod.icons&&mod.modId!==undefined&&mod.modId!==id)throw Error('Portrait owner mismatch');
+      entries.push({name,mod:{...mod,modId:mod.modId??id},dir:path.join(dir,'Portraits',id)});
     }
   }
   function readBase(rel) {
     const world=rel.startsWith('Resources/Worlds/')&&rel.endsWith('.scn')&&sceneName.test(rel.slice(17,-4));
-    if(!world&&!target.test(rel))throw Error('Invalid merge target');
+    if(!world&&rel!==sheet&&!target.test(rel))throw Error('Invalid merge target');
     const replacement=locate(rel);
     const file=path.join(root,rel);
     const backup=file+'.vortex_backup';
     const base=replacement?path.join(replacement.dir,rel):fs.existsSync(backup)?backup:file;
+    if(rel===sheet&&base===file&&(deployed.has(path.normalize(rel).toLowerCase())||!fs.existsSync(file)))return packedSheet(root);
     if(base===file&&deployed.has(path.normalize(rel).toLowerCase()))throw Error(t('Missing original game file')+' · '+rel);
     return bytes(base,33554432);
   }
-  return engine.exports.merge(root,entries,readBase).files;
+  if(!entries.some(e=>e.mod.icons))return engine.exports.merge(root,entries,readBase).files;
+  if(!engine.exports.compileProfile)throw Error(t('Fairy portraits require Modding Foundation 1.8.32 or later.'));
+  if(!profileId||!/^[\w-]+$/.test(profileId))throw Error('Missing Vortex profile');
+  const directory=path.resolve(staging,'..','ZanFairyIds',gameId);
+  const registry=path.join(directory,profileId+'.json');
+  const before=fs.existsSync(registry)?source(registry):undefined;
+  const result=engine.exports.compileProfile(root,entries,readBase,before);
+  if(result.mapping.records.length&&JSON.stringify(result.mapping)!==JSON.stringify(before)){
+    fs.mkdirSync(directory,{recursive:true});
+    const tmp=registry+'.'+crypto.randomUUID()+'.tmp';
+    try{
+      fs.writeFileSync(tmp,JSON.stringify(result.mapping),{flag:'wx'});
+      fs.renameSync(tmp,registry);
+    }finally{fs.rmSync(tmp,{force:true});}
+  }
+  return result.files;
 }
 
 function register(context,selectors,util,t) {
@@ -180,10 +243,11 @@ function register(context,selectors,util,t) {
     const root=discovery.path;
     const profile=state.persistent.profiles[profileId]||selectors.activeProfile(state);
     const enabled=Object.values(state.persistent.mods[gameId]||{}).filter(m=>profile?.modState?.[m.id]?.enabled);
-    session={root,staging,enabled,deployed:new Set(),outputs:[]};
+    session={root,staging,enabled,profileId:profile?.id,deployed:new Set(),outputs:[]};
     return {
       filter(file) {
         const rel=path.relative(staging,file).split(path.sep).slice(1).join('/');
+        if(/^Configs\/ZanMerge\/Portraits\/[\w.-]+\/icons\/[\w-]+\.png$/i.test(rel)){session.outputs=[sheet];return true;}
         if(/^Configs\/ZanMerge\/Fields\/[^/]+\.claim$/i.test(rel)){session.outputs=[];return true;}
         if(!/^Configs\/ZanMerge\/[a-z0-9][a-z0-9.-]{0,63}\.json$/i.test(rel))return false;
         session.outputs=describe(source(file)).outputs;
@@ -201,7 +265,7 @@ function register(context,selectors,util,t) {
     try {
       if(!s.files) {
         const sorted=await util.sortMods(gameId,s.enabled,api);
-        s.files=compile(sorted,s.staging,s.root,s.deployed,t);
+        s.files=compile(sorted,s.staging,s.root,s.deployed,t,s.profileId);
       }
       for(const name of s.outputs) {
         const key=Object.keys(s.files).find(rel=>rel.toLowerCase()===name.toLowerCase());
@@ -219,4 +283,4 @@ function register(context,selectors,util,t) {
     }
   },'root');
 }
-module.exports={register,install,describe,compile};
+module.exports={register,install,describe,compile,packedSheet};

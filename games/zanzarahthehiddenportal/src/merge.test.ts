@@ -77,3 +77,19 @@ it('claims both linked NPCs and emits save rules for the quest stage',()=>{
   mod.handlers[0].quest.defeat.uid='../';
   expect(()=>outputsFor(mod)).toThrow();
 });
+
+it('isolates portrait sources and exposes shared UID claims',()=>{
+  const temp=mkdtempSync(join(tmpdir(),'zan-icon-'));
+  try{
+    const file='a.zan.json',icon='icons/A.png';
+    const mod={modId:'a',version:1,icons:[{uid:'ABCDEF00',db:1,file:icon}]};
+    writeFileSync(join(temp,file),JSON.stringify(mod));
+    const plan=install([file,icon],temp,String).instructions;
+    expect(plan).toContainEqual({type:'copy',source:icon,destination:'Configs/ZanMerge/Portraits/a/'+icon});
+    expect(plan.at(-1).destination).toBe('Configs/ZanMerge/Fields/portrait-ABCDEF00.claim');
+    expect(install([file],temp,String).instructions[0].type).toBe('error');
+    expect(install([file,icon,'extra.png'],temp,String).instructions[0].type).toBe('error');
+    expect(()=>outputsFor({...mod,icons:[...mod.icons,...mod.icons]})).toThrow();
+    expect(()=>outputsFor({...mod,icons:[{...mod.icons[0],file:'icons/../x.png'}]})).toThrow();
+  }finally{rmSync(temp,{recursive:true,force:true});}
+});
