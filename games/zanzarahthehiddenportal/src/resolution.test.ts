@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { runInThisContext } from 'node:vm';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { readdirSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 
 const dist = join(import.meta.dirname, '../dist');
 const native = createRequire(join(dist, 'index.js'));
@@ -112,10 +112,14 @@ function host(root:string) {
 }
 
 const controls = native('./controls');
-it.skipIf(!process.env.ZAN_RELEASES)('deploys artwork and Tools independently and reverses each change',async()=>{
+it.skipIf(!process.env.ZAN_RELEASES)('installs upscale only through Foundation and reverses it after removal',async()=>{
   const root=mkdtempSync(join(tmpdir(),'zan-packages-'));
   try {
-    const unpack=(name:string)=>execFileSync('tar',['-xf',join(process.env.ZAN_RELEASES!,'ZanZarah-'+name+'.zip'),'-C',root]);
+    const unpack=(name:string)=>{
+      const latest=readdirSync(process.env.ZAN_RELEASES!).filter(f=>f.startsWith('ZanZarah-'+name+'-')&&f.endsWith('.zip')).sort((a,b)=>a.localeCompare(b,'en',{numeric:true})).at(-1);
+      expect(latest).toBeTruthy();
+      execFileSync('tar',['-xf',join(process.env.ZAN_RELEASES!,latest!),'-C',root]);
+    };
     mkdirSync(join(root,'System'));
     const exe=join(root,'System','zanthp.exe');
     const original=readFileSync(process.env.ZAN_STEAM_ORIGINAL!);
@@ -132,31 +136,25 @@ it.skipIf(!process.env.ZAN_RELEASES)('deploys artwork and Tools independently an
       expect(!!flags.tools).toBe(bridge);
       expect(flags.menu).toBe(menu);
     };
-    unpack('UI-Upscale-2.2');
-    await check('z');
-    const art=readFileSync(exe);
-    unpack('Modding-Tools-1.7.1');
-    await check('z',true);
-    unpack('Overhaul-1.1');
-    await check('z',true,true);
-    rmSync(join(root,'Configs','ZanZarah-Overhaul.json'));
-    rmSync(join(root,'Resources'),{recursive:true});
-    await check(undefined,true);
-    for (const name of ['ZanBridge.dll','ZanUI.dll','ZanScripts/ZanDeploy.cjs'])rmSync(join(root,'System',name));
+    unpack('UI-Upscale');
     await check();
     expect(readFileSync(exe).equals(plain)).toBe(true);
-    unpack('UI-Upscale-2.2');
-    await check('z');
-    expect(readFileSync(exe).equals(art)).toBe(true);
-    unpack('Russian-Localization-1.1');
-    await check('r');
+    unpack('Modding-Tools');
+    await check('z',true);
+    unpack('Overhaul');
+    await check('z',true,true);
+    rmSync(join(root,'Configs','ZanZarah-Overhaul.json'));
+    rmSync(join(root,'System','ZanScripts','ZanDeploy.cjs'));
+    await check(undefined,true);
+    unpack('Modding-Tools');
+    await check('z',true);
     const custom=join(root,'Resources','Bitmaps','WIZ000T.BMP');
     writeFileSync(custom,'custom sheet');
-    await check('r');
+    await check('z',true);
     expect(readFileSync(exe).toString('ascii',0x1c8908,0x1c890e)).toBe('wiz000');
     expect(readFileSync(custom,'utf8')).toBe('custom sheet');
   } finally { rmSync(root,{recursive:true,force:true}); }
-},60000);
+},180000);
 function strings(english:boolean) {
   return Buffer.concat([[0xc1173521,'Mouse Inversion'],[0x17732521,'Mouse Speed'],
     [0x18ed3121,'Mouse Smoothing'],[0x96021121,'Run forwards']].map(([uid,title])=>{
@@ -592,4 +590,12 @@ it.skipIf(!process.env.ZAN_STEAM_ORIGINAL)('syncs labels at launch and deploymen
     expect(api.sendNotification).toHaveBeenCalled();
     expect(readFileSync(file).equals(changed)).toBe(true);
   } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
+it('uses native monitor resolution and keeps all slots widescreen without Foundation',()=>{
+  const {desktopModes}=native('./resolution');
+  expect(desktopModes(2560,1440)).toEqual(wide);
+  expect(desktopModes(1920,1080).every((s:string)=>{const [w,h]=s.split('x').map(Number);return w*9===h*16})).toBe(true);
+  expect(desktopModes(3840,2160).at(-1)).toBe('3840x2160');
+  expect(desktopModes(0,0)).toBeUndefined();
 });

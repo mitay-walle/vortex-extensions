@@ -18,6 +18,19 @@ function parse(values) {
   return modes;
 }
 
+// The selected display index lives in game.cfg. Keep that index usable on
+// every monitor by giving all three slots the desktop's aspect ratio.
+function desktopModes(w,h) {
+  if(!Number.isInteger(w)||!Number.isInteger(h)||w<800||h<600||w>16384||h>16384||w*3<h*4)return;
+  const ratio=w/h;
+  const heights=[Math.min(720,Math.round(h*0.75)),Math.min(1080,Math.round(h*0.9)),h];
+  return heights.map((height,i)=>{
+    if(i===2)return w+'x'+h;
+    const y=height-height% (w*9===h*16?9:2);
+    return Math.round(y*ratio)+'x'+y;
+  });
+}
+
 function record(mode) {
   const [width, height] = mode.split('x').map(Number);
   const bytes = Buffer.alloc(6);
@@ -125,4 +138,4 @@ function manualFov(mode) {
   const [w,h] = mode.split('x').map(Number);
   return 'fov ' + Math.max(1, Math.round(15*w/h))*50 + ',750';
 }
-module.exports = { stock, inspect, parse, patch, manualFov, hash };
+module.exports = { desktopModes, stock, inspect, parse, patch, manualFov, hash };

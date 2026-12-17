@@ -132,7 +132,7 @@ async function scan(system,wrapperOnly=false) {
   return {presets,missing,manual,config};
 }
 
-function fetchBytes(url,hops=0) {
+function fetchBytes(url,hops=0,limit=24000000) {
   return new Promise((resolve,reject)=>{
     const headers={'User-Agent':'Mozilla/5.0 (Vortex ZanZarah)'};
     if(url===runtime)headers.Referer='https://reshade.me/';
@@ -140,14 +140,14 @@ function fetchBytes(url,hops=0) {
       res.on('error',reject);
       if(res.statusCode===302 && hops<3 && /^https:\/\/release-assets\.githubusercontent\.com\//.test(res.headers.location)){
         res.resume();
-        return resolve(fetchBytes(res.headers.location,hops+1));
+        return resolve(fetchBytes(res.headers.location,hops+1,limit));
       }
       if(res.statusCode!==200){res.resume();return reject(Error(new URL(url).hostname+' HTTP '+res.statusCode));}
       let size=0;
       const chunks=[];
       res.on('data',chunk=>{
         size+=chunk.length;
-        if(size>24000000)res.destroy(Error('24 MB'));
+        if(size>limit)res.destroy(Error('Download too large'));
         else chunks.push(chunk);
       });
       res.on('end',()=>resolve(Buffer.concat(chunks)));
@@ -376,4 +376,4 @@ function register(context,{selectors,actions},active,rootPath,t,ensureClosed) {
   context.registerAction('mod-icons',145,'settings',{},'ReShade',()=>review(false),active);
   return refresh;
 }
-module.exports={register,scan,pack,assets,bundleWrapper,packages,packageName};
+module.exports={fetchBytes,register,scan,pack,assets,bundleWrapper,packages,packageName};

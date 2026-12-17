@@ -296,5 +296,6 @@
   "Install bundled files and download missing ReShade components": "Install bundled files and download missing ReShade components",
   "Vortex will enable and deploy the new files. Existing settings stay unchanged.": "Vortex will enable and deploy the new files. Existing settings stay unchanged.",
   "dgVoodoo2 is ready.": "dgVoodoo2 is ready.",
-  "Graphics setup failed": "Graphics setup failed"
+  "Graphics setup failed": "Graphics setup failed",
+  "Studio installation failed": "Studio installation failed"
 }

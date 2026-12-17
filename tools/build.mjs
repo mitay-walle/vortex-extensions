@@ -36,6 +36,7 @@ if (id === 'bloodborne' || id === 'maxpayne') {
     }
   } else if (id === 'zanzarahthehiddenportal') {
     copy('src/reshade.js');
+    copy('src/studio-install.js');
     // Bundle only the verified x86 DLLs used by ZanZarah.
     await createRequire(import.meta.url)(path.resolve('src/reshade.js')).bundleWrapper('dist');
     copy('../../tools/gdl-entry.js');

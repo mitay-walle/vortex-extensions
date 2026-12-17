@@ -148,8 +148,9 @@ async function optionalTools(root) {
   try {
     if((await fs.stat(file)).size>262144)return;
     const bytes=await fs.readFile(file);
-    if(require('crypto').createHash('sha256').update(bytes).digest('hex')!==
-      '6262884354cc3cde8fd0d6f68a08d804635c3abb26cd725b43770d55bc47e73d')return;
+    const digest=require('crypto').createHash('sha256').update(bytes).digest('hex');
+    if(!['6262884354cc3cde8fd0d6f68a08d804635c3abb26cd725b43770d55bc47e73d',
+         '69c0be1c49d77e2d78e70e1f924b9ad42c2acaa2ceceff2bd1f444b8567ecc4c'].includes(digest))return;
     // 1.7 exports its disk writer by default. Use only its buffer API.
     const source=bytes.toString('utf8').split('const deployModule=')[0];
     return require('node:vm').compileFunction(source+'\nreturn controlsModule;',['require'])(require);
@@ -171,18 +172,25 @@ async function autoFlags(root, invert) {
     if ((await fs.stat(file)).size <= 128 * 1024)
       overhaul = await fs.readFile(file);
   } catch (err) { if (err.code !== 'ENOENT') throw err; }
-  const engine=controls.approved(overhaul) ? await optionalTools(root) : undefined;
-  const menu=!!engine;
-  const keep=new Set();
-  const fullUI=await controls.detectFullUI(root,keep);
-  return {engine,keep,invert:menu && invert, labels, menu, overhaul, display:true, tools:await hasTools(root), state:await require('./state-hooks').available(root),
+  const engine=await optionalTools(root);
+  const menu=!!engine && !!controls.approved(overhaul);
+  return {engine,invert:menu && invert, labels, menu, overhaul, display:true, tools:await hasTools(root), state:await require('./state-hooks').available(root),
     fairyGuard:await require('./state-hooks').available(root,'guard'),
     verbose:await require('./state-hooks').available(root,true),
-    upscale:await controls.detectUpscale(root), fullUI,duel:await controls.detectDuel(root,fullUI)};
+    ...await engine?.artworkFlags?.(root)};
 }
 
 // Optional per-install preset, independent of the Vortex profile and UI language.
 // Once selected, the in-game video menu controls which slot is active.
+async function primaryModes() {
+  const cmd='Add-Type -AssemblyName System.Windows.Forms; $s=[Windows.Forms.Screen]::PrimaryScreen.Bounds; Write-Output ($s.Width.ToString()+"x"+$s.Height)';
+  try {
+    const {stdout}=await run(path.join(system,'WindowsPowerShell','v1.0','powershell.exe'),['-NoProfile','-NonInteractive','-Command',cmd],options);
+    const m=/^(\d+)x(\d+)$/.exec(stdout.trim());
+    if(m)return require('./resolution').desktopModes(+m[1],+m[2]);
+  } catch { /* Leave existing display slots unchanged if the query fails. */ }
+}
+
 async function syncControls(root) {
   await ensureClosed();
   const session = await snapshot(root);
@@ -190,6 +198,10 @@ async function syncControls(root) {
   let base = session.clean;
   let modes = session.state.modes;
   const preset = path.join(root,'Configs','ZanZarah-Widescreen.json');
+  const automatic = path.join(root,'Configs','ZanZarah-AutoDisplay.txt');
+  let generated;
+  try {generated=await fs.readFile(automatic,'utf8');} catch(err){if(err.code!=='ENOENT')throw err;}
+  let remember=false;
   let customModes = false;
   try {
     modes = parse(JSON.parse(await fs.readFile(preset,'utf8')));
@@ -198,6 +210,14 @@ async function syncControls(root) {
       base = patch(session.original || base, modes, true);
     }
   } catch (err) { if (err.code !== 'ENOENT') throw err; }
+  if(!customModes && (modes.join()===stock.join() || modes.join()===generated)){
+    const desktop=await primaryModes();
+    if(desktop && desktop.join()!==modes.join()){
+      modes=desktop;
+      base=patch(session.original || base,modes,true);
+      remember=true;
+    }
+  }
   const flags = await autoFlags(root,session.flags.invert);
   // The UI hooks live in the Steam display section. A fresh game has no
   // widescreen preset. Keep all three existing modes when creating it.
@@ -211,6 +231,7 @@ async function syncControls(root) {
   const next = controls.compose(base, flags, modes, flags.engine);
   if (flags.menu) await initializeBindings(root,session.oldPreset);
   if (!next.equals(session.current)) await commit(session,next);
+  if(remember)await fs.writeFile(automatic,modes.join());
 }
 
 function init(context) {
@@ -295,6 +316,7 @@ function init(context) {
     });
     async function activate() {
       await sync();
+      if(active() && api.store)void require('./studio-install').ensure(api,actions,gameId,discovery(),t);
       await checkReShade(true);
     }
     api.events?.on('gamemode-activated', id => id === gameId ? activate() : checkReShade());
