@@ -624,6 +624,11 @@ it.skipIf(!process.env.ZAN_STEAM_ORIGINAL)('composes the Foundation preset along
     const base=patch(original,modes,true);
     const flags={tools:true,menu:true,labels,display:true,overhaul:preset};
     const image=controls.compose(base,flags,modes,engine);
+    for(const tools of [false,true]) {
+      const plain=controls.compose(base,{tools,menu:false,display:true,labels},modes);
+      expect(plain.subarray(0x621ca,0x621ca+49)).toEqual(image.subarray(0x621ca,0x621ca+49));
+      expect(controls.split(plain,original).clean.equals(base)).toBe(true);
+    }
     if(labels) {
       const noUx=controls.compose(base,{...flags,menu:false},modes,engine);
       expect(image.subarray(0x1c2200,0x1c2ef0).equals(noUx.subarray(0x1c2200,0x1c2ef0))).toBe(true);

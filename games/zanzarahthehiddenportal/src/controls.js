@@ -1069,8 +1069,19 @@ function restoreNativeRetreat(image) {
   result.fill(0,at,at+clear.length);
   return result;
 }
+// HUD scaling clips the stock Next button at physical height - 100.
+// Position it relative to the logical center even without a UX preset.
+// Legacy presets already include this edit in their signed group.
+const titlePos=0x621ca;
+const stockNext=Buffer.from('e8a1310d008b4b04506a00e8a1acfcff8bc881c1e0000000e8d4030000992bc2d1f8894508db4508d86dece876310d0050','hex');
+const centeredNext=Buffer.from('ddd88b4b048b8114090000d1e805b4000000508b91d40d00008b81100900002b4208d1e850909090909090909090909090','hex');
+
 function compose(base,flags,modes,tools) {
   const image=require('./ui-cache').install(composeDisplay(base,flags,modes,tools));
+  if (flags.display && !flags.menu) {
+    if (!image.subarray(titlePos,titlePos+stockNext.length).equals(stockNext)) throw Error('Unsupported game build.');
+    centeredNext.copy(image,titlePos);
+  }
   // Both the built-in display patch and older Tools adapters scale the HUD.
   if (hud.every(([p,data])=>image.subarray(p,p+data.length).equals(data))) {
     if (image.readFloatLE(0x1a6508)!==0.75 || flareReads.some(([at,data])=>
@@ -1251,6 +1262,9 @@ function split(current, original) {
       clean.writeUInt32LE(full?0x900:hd?0x600:clean[0x211100]!==0?0x300:0x100,0x320);
     }
     undoPreview(clean,original);
+    if (clean.subarray(titlePos,titlePos+centeredNext.length).equals(centeredNext)
+        && original.subarray(titlePos,titlePos+stockNext.length).equals(stockNext))
+      stockNext.copy(clean,titlePos);
     const full=undoSheets(clean);
     if(full)flags.fullUI=full;
     const hd = undoTitle(clean);
