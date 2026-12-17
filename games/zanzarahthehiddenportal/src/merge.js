@@ -6,6 +6,7 @@ const gameId = 'zanzarahthehiddenportal';
 const folder = 'Configs/ZanMerge';
 const bundle = 'System/ZanScripts/ZanMerge.cjs';
 const sheet='Resources/Bitmaps/WIZ000T.BMP';
+const spatialBuild='8e4c36ac57c481107d72bd0ff260c71d91225435ff5e15e610b37589a1a92ff3';
 const iconBuild='4ba79aa844aa5af04d91cb03a7e6965c579e9ab1baab089d731654b2ad67f45d';
 const inlineSheets=['CLS000','CLS001','FSP000','INF000','LOG000'];
 function atlas(rel) {
@@ -23,7 +24,7 @@ const recordsOnly = '51ea5c30071d96a0d1880fe9c09ff1473708eabe132fba2571fccc7f3cd
 const previous = '6475fc51db330b80f6093ed1c541137f07d57c85d9e73dfac89613efca6ed8ba';
 const idPattern = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 const version = /^\d{1,7}\.\d{1,7}\.\d{1,7}$/;
-const sceneName=/^s[cd]_\d{4}( - [\p{L} ]+)?$/u;
+const sceneName=/^(?:s[cd]_\d{4}( - [\p{L} ]+)?|md_[a-zA-Z0-9_]+)$/u;
 const target = /^(?:Data\/_fb0x0[1-6]\.fbs|Resources\/(?:Textures\/(?:[\w-]+\/)*[\w-]+\.(?:bmp|dds)|Audio\/(?:[\w-]+\/)*[\w-]+\.wav))$/i;
 const digest = data => crypto.createHash('sha256').update(data).digest('hex');
 function bytes(file,limit) {
@@ -48,9 +49,14 @@ function describe(mod) {
   for(const scene of mod.scenes||[]) {
     if(typeof scene.name!=='string'||!sceneName.test(scene.name)||scene.name.length>90||scene.name.endsWith(' ')||
        !/^[a-f0-9]{64}$/.test(scene.sha256)||!Array.isArray(scene.edits??[])||!Array.isArray(scene.models??[])||
-       !(scene.edits?.length||scene.models?.length))throw Error('scene');
+       !Array.isArray(scene.objects??[])||!(scene.edits?.length||scene.models?.length||scene.objects?.length))throw Error('scene');
     outputs.add('Resources/Worlds/'+scene.name+'.scn');
     const prefix='trigger-'+digest(scene.name.toLowerCase()).slice(0,20)+'-';
+    for(const e of scene.objects||[]){
+      if(!['Lights','3DSamples_v2','Effects','Effects_v2','DynamicModels','WaypointSystem','TextureProperties','Behaviours','Music','AmbientSound'].includes(e.section)||typeof e.key!=='string'||
+         !/^(0|[1-9]\d{0,9}):(0|[1-9]\d{0,4})$/.test(e.key))throw Error('scene object');
+      markers.add('object-'+prefix.slice(8)+e.section+'-'+e.key.replace(':','-'));
+    }
     for(const e of scene.models||[]){
       if(!['Models_v3','FOModels_v4'].includes(e.section)||typeof e.key!=='string'||
          !/^(0|[1-9]\d{0,9}):(0|[1-9]\d{0,4})$/.test(e.key)||!e.values||!Object.keys(e.values).length)throw Error('model');
@@ -221,7 +227,8 @@ function compile(sorted,staging,root,deployed,t,profileId) {
   const locate=rel=>mods.findLast(m=>m.allows(rel)&&fs.existsSync(path.join(m.dir,rel)));
   const tools=locate(bundle);
   const code=tools&&bytes(path.join(tools.dir,bundle),262144);
-  const inline=code&&digest(code)===iconBuild;
+  const spatial=code&&digest(code)===spatialBuild;
+  const inline=spatial||(code&&digest(code)===iconBuild);
   const legacy=code&&digest(code)===previous;
   const records=code&&digest(code)===recordsOnly;
   const scenes=code&&digest(code)===scenesOnly;
@@ -240,6 +247,7 @@ function compile(sorted,staging,root,deployed,t,profileId) {
       if(saveRules&&mod.handlers?.some(h=>h.quest?.defeat))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
       if((legacy||records||scenes)&&(mod.state||mod.handlers?.some(h=>h.quest!==undefined||h.when!==undefined)))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
       if((legacy&&mod.database?.add!==undefined)||((legacy||records)&&(mod.scenes||mod.database?.sequence)))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
+      if(!spatial&&mod.scenes?.some(s=>s.objects?.length))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
       if(!inline&&mod.scenes?.some(s=>s.models?.length)&&digest(code)!==modelBuild)throw Error(t('Scene model edits require Modding Foundation 1.8.34 or later.'));
       describe(mod);
       if(!inline&&mod.icons?.some(icon=>icon.db!==1))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
