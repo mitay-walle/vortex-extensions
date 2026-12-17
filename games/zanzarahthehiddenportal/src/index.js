@@ -161,7 +161,9 @@ async function optionalTools(root) {
     if((await fs.stat(file)).size>262144)return;
     const bytes=await fs.readFile(file);
     const digest=require('crypto').createHash('sha256').update(bytes).digest('hex');
-    if(!['a4b7e17f5f2a49e16856a9ddc07ccb36b43cb394617b169d0fe277e71a080f32',
+    if(!['5dbabf58e880dc1ca67d1b651c74be844deaa40ad656241a904f65c474a7fa6c',
+         '15f866ca402ee0af4e4c9f976e244dd9eb3b28a9ed9ab0d55e3eafafbb65b8dc',
+         'a4b7e17f5f2a49e16856a9ddc07ccb36b43cb394617b169d0fe277e71a080f32',
          '9d9ec540b98b007aaa952177c7a01ccd29bc03b3f388877f9ee281fdbfd9ed99',
          '6262884354cc3cde8fd0d6f68a08d804635c3abb26cd725b43770d55bc47e73d',
          '212e933640f9864f41fb9e9a8dc7e7b7b41e8e073c4ce35eecf8c0d0966e8043',

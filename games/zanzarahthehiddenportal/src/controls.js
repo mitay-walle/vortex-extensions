@@ -829,7 +829,16 @@ function undoSheets(image) {
     0x64a6d,0x70540,0x71045,0x8636c])call(p,0x422345,0x6402c0);
   call(0x64666,0x422345,spellCursor ? 0x6406e0 : 0x6402c0);
   // Marked sheets retain the 1.x constructor's logical frame sizes.
+  // The original A-Z predicate rejects every CP1251 initial. The preceding
+  // length and detach checks remain in place. Accept A-Z, C0-DF and Ё Є Ї І Ґ
+  // only with localized sheets. Also undo the initial Latin-only release.
+  if(fontLang!=='z' && image.toString('ascii',0x1c8898,0x1c889e)==='zdc004') {
+    const latin=Buffer.from('8038410f8c08010000397de47705e8c55606008d4ddce87419ffff8b45e080385a0f8fea000000','hex');
+    const both=Buffer.from('8a003ca874203caa741c3caf74183cb274143ca574102c413c19760a2c7f3c1f0f87eb00000090','hex');
+    if(!image.subarray(0x6ab70,0x6ab97).equals(latin))changes.push([0x6ab70,latin,both]);
+  }
   const art=(offset,name,target,mask=false)=>{
+    if(name==='fnt004' && image.toString('ascii',offset,offset+6)==='zdc004')target='zdc004';
     for(const i of mask?[0,8]:[0])changes.push([offset+i,Buffer.from(name),Buffer.from(target)]);
   };
   if (image.toString('ascii',0x1c8910,0x1c8916)===lang+'ms000')
