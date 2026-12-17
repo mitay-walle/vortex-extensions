@@ -967,6 +967,9 @@ const groups = [
   }
 ];
 const sha = data => require('crypto').createHash('sha256').update(data).digest('hex');
+const overhaul1424='7d4602fb8a7fc0063d0533aac99c577c25c210c990f43edafb17fae82e1ecaf5';
+const overhaul1423='7473e26170899855f497049923f2859cd962f1e9dae48cffaf4b9e8b6510b910';
+const overhaul1422='a9581a05fac00a0c1400033b977f37508aa43cc4d52a8497a84a6a11a666c994';
 const overhaul1421='629b8950aba701b3e80b11352de75ea234145112640538184b0fe3b368af488e';
 const overhaul1420='acbb01611b8a8b4ebf8b2ef805953c33136aee80e9c1939c17cd0a4347fa917a';
 const overhaul1419='ffcea5abb9ab8b6665bc1635bcc4391a73d3ff889cd0730f78bd728384b272cb';
@@ -989,7 +992,7 @@ const overhaul14='c3ed547c51088f510ebfdb089d32173224b6471061b9395661e6480d00f25c
 const overhaul13='1ce0db207818d2f01b82171be78ee81a7d4ddecd3d4ea32b2fefbf39a45833fa';
 const overhaul12='2e5ff9f1f5aecf75a0dc8c6a0129ce75c5fcf1bed1e244673c8138d60277b5b7';
 function approved(data) {
-  return data && (data.equals(overhaul) || [overhaul1421,overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414,overhaul1412,overhaul1411,overhaul1410,overhaul149,overhaul148,overhaul147,overhaul146,overhaul145,overhaul144,overhaul143,overhaul142,overhaul141,overhaul14,overhaul13,overhaul12,
+  return data && (data.equals(overhaul) || [overhaul1424,overhaul1423,overhaul1422,overhaul1421,overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414,overhaul1412,overhaul1411,overhaul1410,overhaul149,overhaul148,overhaul147,overhaul146,overhaul145,overhaul144,overhaul143,overhaul142,overhaul141,overhaul14,overhaul13,overhaul12,
     '1ff291d09c988e80dd09e00cb82a4d87ccf151a5b92dc04b9487cc9316a002a1'].includes(sha(data)));
 }
 function restoreGroup(image,original,group) {
@@ -1075,7 +1078,7 @@ function compose(base,flags,modes,tools) {
       throw Error('Unsupported game build.');
     for (const [at,data] of flareReads) data.copy(image,at);
   }
-  if (flags.menu && [overhaul1421,overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414].includes(sha(flags.overhaul)) && image.readUInt16LE(0x136)===9) {
+  if (flags.menu && [overhaul1424,overhaul1423,overhaul1422,overhaul1421,overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414].includes(sha(flags.overhaul)) && image.readUInt16LE(0x136)===9) {
     for (const [at,expected,body] of JSON.parse(flags.overhaul).afterCache) {
       if (image.subarray(at,at+expected.length/2).toString('hex')!==expected) throw Error('Unsupported game build.');
       image.write(body,at,'hex');
@@ -1088,7 +1091,7 @@ function composeDisplay(base,flags,modes,tools) {
   if (!tools || !approved(flags.overhaul)) throw Error('Unsupported game build.');
   // The engine still validates the original base package. Only allow the
   // exact reviewed bundle to supply additional post-display byte ranges.
-  const bundle=[overhaul1421,overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414,overhaul1412,overhaul1411,overhaul1410,overhaul149,overhaul148,overhaul147,overhaul146,overhaul145,overhaul144,overhaul143,overhaul142,overhaul141,overhaul14,overhaul13,overhaul12].includes(sha(flags.overhaul)) ? JSON.parse(flags.overhaul) : undefined;
+  const bundle=[overhaul1424,overhaul1423,overhaul1422,overhaul1421,overhaul1420,overhaul1419,overhaul1418,overhaul1417,overhaul1414,overhaul1412,overhaul1411,overhaul1410,overhaul149,overhaul148,overhaul147,overhaul146,overhaul145,overhaul144,overhaul143,overhaul142,overhaul141,overhaul14,overhaul13,overhaul12].includes(sha(flags.overhaul)) ? JSON.parse(flags.overhaul) : undefined;
   const data=bundle ? Buffer.from(JSON.stringify(bundle.base)+'\n') : flags.overhaul;
   if (!tools.approved(data)) throw Error('Unsupported game build.');
   const out=tools.apply(base,{...flags,overhaul:data},modes);
@@ -1165,7 +1168,12 @@ function undoPreview(clean,original) {
     :'1f0c8adc34ec6dfce860710c98464f544858e2f1a59ca72f619ede7b71b71094';
   const storyRanges=[...ranges,[0x2d0,4],[0x1ac24,5]];
   const conversation=scaled?'341c65b0814cf450d785d3e8552f5736cfe72ea381115822cd26fa23e5c16208':'eed9384a07f9585223c19b8cb171365a5e553576bdac96097c0ec24e7af51c47';
-  if(story && (restoreGroup(clean,original,{ranges:storyRanges,sha:kitStory,previous:keyboard})
+  const dialogue=scaled?'5d3a60dd00e5202586e98fd8120a12327cb2ea71ea639d9cd082ae19e6f29117':'5d5a2b5e614613da2ca5b0b1dfed9c98a644d8e4d4a6e813f51bfcaa16eb1e0b';
+  const dialogueRanges=[...storyRanges.map(([at,n])=>[at,at===0x1a4d00?768:n]),[0x6afa2,5]];
+  if(story&&clean[0x6afa2]===0xd1){
+    if(!restoreGroup(clean,original,{ranges:dialogueRanges,sha:dialogue,previous:scaled?'08cdf2f01173b99e3d778c51ded1ec469e2bf674d6208b5d528f4b91790af06c':'dbd663225913615438481f67778285930f18f57ab1fa91e5a06ed6ac513048b8'}))throw Error('Unsupported dialogue patch.');
+    clean.writeUInt32LE(0x2a74,0x2d0);
+  }else if(story && (restoreGroup(clean,original,{ranges:storyRanges,sha:kitStory,previous:keyboard})
       || restoreGroup(clean,original,{ranges:storyRanges.map(([at,n])=>[at,at===0x1a4d00?768:n]),sha:conversation}))){
     clean.writeUInt32LE(0x2a74,0x2d0);
   }else if(!restoreGroup(clean,original,{ranges,sha:story?current:digest,previous:digest}))throw Error('Unsupported game build.');
@@ -1190,7 +1198,11 @@ function split(current, original) {
     if(withButton)ranges.push([0x2126a0,96],[0x6974b,6]);
     const skipLoading=withButton && current[0x1a4c1a]===0xe9;
     if(skipLoading)ranges.push([0x1a4c1a,7],[0x212898,97],[0xa3dd5,5],[0xa9eb0,5]);
-    const expected=skipLoading?'1d30d7109153508b2d0b6b63a2098f5b8ff2d9b6f7813249a8374c07405531b8'
+    const plain=skipLoading && current[0x6534d]===0xe9;
+    if(plain)ranges.push([0x6534d,10]);
+    const skipOption=plain && current[0x6afa2]===0xe8;
+    if(skipOption)ranges.push([0x280,4],[0x1c21f8,24],[0x21268c,20],[0x212921,15],[0x6afa2,5],[0x1a4dc0,94]);
+    const expected=skipOption?'55f904df53b40cf0f2082dfa0ee7782d9481ed67fc2116d626735b46c417ab59':plain?'1ae0a12c7c311ad80844494611d0aeec848839cf67176ddbfcf184d70c697926':skipLoading?'1d30d7109153508b2d0b6b63a2098f5b8ff2d9b6f7813249a8374c07405531b8'
       :withButton?'974314074a4e216e9b85246a52063b90b0fd8eafbee0f5de0d127dfd52901693'
       :withStartup?'5c1b14b0e4cd4532737320c8b92e2ded51a9b754715c818121a612ca405646cd'
       :withLabel?'53654c8fa336701380eacb3db19f5d172394ffbcbada775fac8f30506f926202'
@@ -1202,7 +1214,13 @@ function split(current, original) {
     current.writeUInt32LE(0x2bc0,0x2d0);
     current.fill(0,0x212c20,0x213000);
     for(const [at,n] of ranges.slice(2)){
-      if(at===0x1a4c1a)current.write('803d57fa610002',at,'hex');
+      // Restore the verified pre-cache dialogue code before checking that layer.
+      if(at===0x6afa2)current.write('d1e883c050',at,'hex');
+      else if(at===0x1a4dc0)current.write(
+        '8b86fc00000085c0740983f802754c6a04eb026a018b4e10e88c38edff85c0743a80780c00743489c78b571403571c'+
+        '83c20a8b4f188b4610538b584029d33b5f1c73118b584429cb3b5f2073075bb802000000c35bb801000000c331c0c3',at,'hex');
+      else if(at===0x21268c||at===0x212921)current.fill(0,at,at+n);
+      else if(at===0x1a4c1a)current.write('803d57fa610002',at,'hex');
       else if(at===0x212898||at===0x212930||at===0x212700||at===0x2126a0)current.fill(0,at,at+n);
       else original.copy(current,at,at,at+n);
     }

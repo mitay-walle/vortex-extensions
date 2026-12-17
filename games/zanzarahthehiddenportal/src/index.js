@@ -109,14 +109,25 @@ async function hasTools(root) {
     };
     const modalPair={"ZanBridge.dll": "9520081112F9E6407A3256B6EDCD69B9F3B9A62262B50B8CA0F7AACEA5DAA9FE", "ZanUI.dll": "946D92297BF23D5EC1B2D8E66F3A98804C0D8718103078F97C865AC143A82A4B"};
     const horizontalPair={"ZanBridge.dll": "539B347A3F4AC12E1F107E0E2913677DFF4CA1BD6141FF4ABC39E98FAA16C3DC", "ZanUI.dll": "1AFE5B964981CDD3F75854D827EAC51FF2006C7D20A4F1FBF1B52B07FBC36FD8"};
-    const pointerPair={"ZanBridge.dll": "B9271BB494B297551DB51EC1510D0CCAF75E784A524D9D03071006543EC6DCE2", "ZanUI.dll": "491EDAD3E548E773CCA5520F6F83C7D421E87A7A374815A0076BD3B8633B5598"};
-    let pointer=true, horizontal=true, modal=true, current=true, previous=true, designer=true, paired=true;
+    const pointerBridge='B9271BB494B297551DB51EC1510D0CCAF75E784A524D9D03071006543EC6DCE2';
+    const pointerUI='05539B4970DAB265AAAF14A836956F1DB17DE0C263E521548DAFE634F22D6E8C';
+    let pointerPairs=[
+      {'ZanBridge.dll':pointerBridge, 'ZanUI.dll':'491EDAD3E548E773CCA5520F6F83C7D421E87A7A374815A0076BD3B8633B5598'},
+      {'ZanBridge.dll':pointerBridge, 'ZanUI.dll':pointerUI},
+      {'ZanBridge.dll':'A30123C4824A52C07E129FE827C43E10FFA9BA94A9C8DDDA0E210C57908CAF6F', 'ZanUI.dll':pointerUI},
+      {'ZanBridge.dll':'2507036DF2A8EC75ABC01BF59C5B367446D2DA6ED7B78E6CE818F89C2B425261', 'ZanUI.dll':pointerUI},
+      {'ZanBridge.dll':'BDF2B0BFF9787392683D187F1FEE37511C74BA587F9613BF2AE59140F99F2DA4', 'ZanUI.dll':pointerUI},
+      {'ZanBridge.dll':'5AEA2083167A05A2284F8400DA8BFDDB296961565D45CC14E0316B1A17E16640', 'ZanUI.dll':pointerUI},
+      {'ZanBridge.dll':'04AA70E93CEE246DE8A5C703028E1D3070C9D7657A10B7981520F6EAB1034621', 'ZanUI.dll':'837F580FC43778171FAA0D10B2691361396BA9C74BEA5C6ABF3EAC371CB7E02D'},
+      {'ZanBridge.dll':'9B8CF1C58B0105849AE7A96F7584C9067CC859870013CB8CC112715F38B7C1AD', 'ZanUI.dll':'837F580FC43778171FAA0D10B2691361396BA9C74BEA5C6ABF3EAC371CB7E02D'},
+      {'ZanBridge.dll':'823C4A8D54DC2F91766C8986A833DF2585C5A4A46FA1014A22E15E48FE957638', 'ZanUI.dll':'837F580FC43778171FAA0D10B2691361396BA9C74BEA5C6ABF3EAC371CB7E02D'},
+    ];
+    let horizontal=true, modal=true, current=true, previous=true, designer=true, paired=true;
     for (const [name,sha] of Object.entries(versions)) {
       const file = path.join(root,'System',name);
       if ((await fs.stat(file)).size > 1024*1024) return false;
       const hash = require('crypto').createHash('sha256').update(await fs.readFile(file)).digest('hex').toUpperCase();
-      pointer = pointer && (hash === pointerPair[name] ||
-        (name === 'ZanUI.dll' && hash === '05539B4970DAB265AAAF14A836956F1DB17DE0C263E521548DAFE634F22D6E8C'));
+      pointerPairs = pointerPairs.filter(pair => pair[name] === hash);
       horizontal = horizontal && hash === horizontalPair[name];
       modal = modal && hash === modalPair[name];
       paired = paired && (hash === kit[name] || (name === 'ZanUI.dll' &&
@@ -137,7 +148,7 @@ async function hasTools(root) {
           '1BB3D755B39C362C13DA2D49F3C6094430EC1095A123B3CD29A201860E0951CE',
           '508E86462D7E6D677CD2BD541F1B99720C3D7C24AF18F475E2BF294F7B4F60A5'].includes(hash)));
     }
-    return pointer || horizontal || modal || paired || current || previous || designer;
+    return pointerPairs.length > 0 || horizontal || modal || paired || current || previous || designer;
   } catch (e) { if(e.code==='ENOENT') return false; throw e; }
 }
 
@@ -149,7 +160,10 @@ async function optionalTools(root) {
     if((await fs.stat(file)).size>262144)return;
     const bytes=await fs.readFile(file);
     const digest=require('crypto').createHash('sha256').update(bytes).digest('hex');
-    if(!['6262884354cc3cde8fd0d6f68a08d804635c3abb26cd725b43770d55bc47e73d',
+    if(!['9d9ec540b98b007aaa952177c7a01ccd29bc03b3f388877f9ee281fdbfd9ed99',
+         '6262884354cc3cde8fd0d6f68a08d804635c3abb26cd725b43770d55bc47e73d',
+         '212e933640f9864f41fb9e9a8dc7e7b7b41e8e073c4ce35eecf8c0d0966e8043',
+         '14697922e9a8f4bd10c2826cc050c9156853228fce0484f99dfe4b9c4cc307f3',
          '69c0be1c49d77e2d78e70e1f924b9ad42c2acaa2ceceff2bd1f444b8567ecc4c'].includes(digest))return;
     // 1.7 exports its disk writer by default. Use only its buffer API.
     const source=bytes.toString('utf8').split('const deployModule=')[0];
@@ -253,7 +267,12 @@ function init(context) {
     context.registerGame(game);
   }});
   Object.defineProperty(extension, 'registerInstaller', { value(id, priority, test, install, ...rest) {
-    context.registerInstaller(id, priority, test, async (...args) => {
+    // Leave complete FOMOD packages to the native Vortex options installer.
+    const supports = (files, game, ...args) =>
+      game === gameId && files.some(f => /(^|[\\/])fomod[\\/]ModuleConfig\.xml$/i.test(f))
+        ? Promise.resolve({ supported:false, requiredFiles:[] })
+        : test(files, game, ...args);
+    context.registerInstaller(id, priority, supports, async (...args) => {
       if (args[2] === gameId) {
         const merged = require('./merge').install(args[0],args[1],translator(api));
         if (merged) return merged;

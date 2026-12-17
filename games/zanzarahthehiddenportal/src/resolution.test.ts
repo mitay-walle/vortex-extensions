@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { runInThisContext } from 'node:vm';
-import { readdirSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import { cpSync, readdirSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 
 const dist = join(import.meta.dirname, '../dist');
 const native = createRequire(join(dist, 'index.js'));
@@ -119,6 +119,9 @@ it.skipIf(!process.env.ZAN_RELEASES)('installs upscale only through Foundation a
       const latest=readdirSync(process.env.ZAN_RELEASES!).filter(f=>f.startsWith('ZanZarah-'+name+'-')&&f.endsWith('.zip')).sort((a,b)=>a.localeCompare(b,'en',{numeric:true})).at(-1);
       expect(latest).toBeTruthy();
       execFileSync('tar',['-xf',join(process.env.ZAN_RELEASES!,latest!),'-C',root]);
+      if(name==='UI-Upscale' && existsSync(join(root,'fomod','ModuleConfig.xml'))) {
+        for(const part of ['Base','Original']) cpSync(join(root,part,'Resources'),join(root,'Resources'),{recursive:true});
+      }
     };
     mkdirSync(join(root,'System'));
     const exe=join(root,'System','zanthp.exe');
@@ -140,7 +143,17 @@ it.skipIf(!process.env.ZAN_RELEASES)('installs upscale only through Foundation a
     await check();
     expect(readFileSync(exe).equals(plain)).toBe(true);
     unpack('Modding-Tools');
+    expect(await native('./state-hooks').available(root,'guard')).toBe(true);
     await check('z',true);
+    if(existsSync(join(root,'Level','Resources'))) {
+      cpSync(join(root,'Level','Resources'),join(root,'Resources'),{recursive:true});
+      await check('z',true);
+    }
+    const bridgePath=join(root,'System','ZanBridge.dll');
+    const bridgeBytes=readFileSync(bridgePath);
+    writeFileSync(bridgePath,Buffer.concat([bridgeBytes,Buffer.from([0])]));
+    await check('z',false);
+    writeFileSync(bridgePath,bridgeBytes);
     unpack('Overhaul');
     await check('z',true,true);
     rmSync(join(root,'Configs','ZanZarah-Overhaul.json'));
