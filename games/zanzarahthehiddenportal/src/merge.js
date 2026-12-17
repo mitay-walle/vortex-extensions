@@ -287,7 +287,13 @@ function compile(sorted,staging,root,deployed,t,profileId) {
 function register(context,selectors,util,t) {
   const {api}=context;
   let profileId,session;
-  context.once(()=>api.onAsync('will-deploy',async id=>{profileId=id;}));
+  const errorId=id=>'zan-merge-'+id;
+  context.once(()=>{
+    api.onAsync('will-deploy',async id=>{profileId=id;});
+    api.onAsync('did-deploy',async id=>{
+      if(api.getState().persistent.profiles[id]?.gameId===gameId)api.dismissNotification(errorId(id));
+    });
+  });
   context.registerMerge((game,discovery)=>{
     if(game.id!==gameId)return;
     const state=api.getState();
@@ -336,7 +342,7 @@ function register(context,selectors,util,t) {
     } catch(err) {
       const invalid=/^(\d-[A-F0-9]{8}-\w+) Unsupported character (U\+[A-F0-9]+) for (windows-125[12])$/.exec(err.message);
       const detail=invalid?t('Character cannot be saved in the selected encoding.')+' '+invalid.slice(1).join(' '):err.message;
-      api.sendNotification({id:'zan-merge',type:'error',message:t('ZanZarah merge failed')+' · '+detail});
+      api.sendNotification({id:errorId(s.profileId),type:'error',message:t('ZanZarah merge failed')+' · '+detail});
       throw err;
     }
   },'root');
