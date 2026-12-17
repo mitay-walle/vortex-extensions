@@ -29,7 +29,7 @@
 # Steam uses ../Save/_%04d.dat. Restore original slots with a profile backup.
 # System/Saves contains settings. Keep installed save packs outside live slots.
 gdl: 1
-version: 0.0.79
+version: 0.0.80
 game:
   id: zanzarahthehiddenportal
   name: "ZanZarah: The Hidden Portal"

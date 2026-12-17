@@ -6,6 +6,7 @@ const gameId = 'zanzarahthehiddenportal';
 const folder = 'Configs/ZanMerge';
 const bundle = 'System/ZanScripts/ZanMerge.cjs';
 const sheet='Resources/Bitmaps/WIZ000T.BMP';
+const modelBuild='23d62357b5a98a9c2e02df1eda84b595c374c8946bb3e4bd4ad7981ecb719c40';
 const portraitBuild='ef7dfc14ff81055baf6c6e2f3100c5581341e19090c425090fe89f63701c717e';
 const approved = 'c5f9ce873e64d6d2ef7b45fadb8ac87a439f5c8f66af4b2301de634998d37073';
 const mixedTables = '8c4d7b9aaa50ac3732472e275690c951a49b14c3abfe63280646ff9356ec7b5e';
@@ -40,10 +41,19 @@ function describe(mod) {
   }
   for(const scene of mod.scenes||[]) {
     if(typeof scene.name!=='string'||!sceneName.test(scene.name)||scene.name.length>90||scene.name.endsWith(' ')||
-       !/^[a-f0-9]{64}$/.test(scene.sha256)||!Array.isArray(scene.edits)||!scene.edits.length)throw Error('scene');
+       !/^[a-f0-9]{64}$/.test(scene.sha256)||!Array.isArray(scene.edits??[])||!Array.isArray(scene.models??[])||
+       !(scene.edits?.length||scene.models?.length))throw Error('scene');
     outputs.add('Resources/Worlds/'+scene.name+'.scn');
     const prefix='trigger-'+digest(scene.name.toLowerCase()).slice(0,20)+'-';
-    for(const e of scene.edits) {
+    for(const e of scene.models||[]){
+      if(!['Models_v3','FOModels_v4'].includes(e.section)||typeof e.key!=='string'||
+         !/^(0|[1-9]\d{0,9}):(0|[1-9]\d{0,4})$/.test(e.key)||!e.values||!Object.keys(e.values).length)throw Error('model');
+      for(const field of e.add?['add']:Object.keys(e.values)){
+        if(!['name','position','direction','scale','parameters','color','add'].includes(field))throw Error('field');
+        markers.add('model-'+prefix.slice(8)+e.section+'-'+e.key.replace(':','-')+'-'+field);
+      }
+    }
+    for(const e of scene.edits||[]) {
       if(typeof e.key!=='string'||!/^(0|[1-9]\d{0,9}):(0|[1-9]\d{0,4})$/.test(e.key))throw Error('trigger');
       markers.add(prefix+e.key.replace(':','-'));
     }
@@ -195,7 +205,7 @@ function compile(sorted,staging,root,deployed,t,profileId) {
   const records=code&&digest(code)===recordsOnly;
   const scenes=code&&digest(code)===scenesOnly;
   const saveRules=code&&digest(code)===saveRulesOnly;
-  if(!code||(!legacy&&!records&&!scenes&&!saveRules&&digest(code)!==linkedQuests&&digest(code)!==mixedTables&&digest(code)!==approved&&digest(code)!==portraitBuild))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
+  if(!code||(!legacy&&!records&&!scenes&&!saveRules&&digest(code)!==linkedQuests&&digest(code)!==mixedTables&&digest(code)!==approved&&digest(code)!==portraitBuild&&digest(code)!==modelBuild))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
   // Only compile the verified bytes. Never require third-party files from staging.
   const engine={exports:{}};
   require('node:vm').compileFunction(code.toString('utf8'),['require','module','__dirname'])(require,engine,__dirname);
@@ -209,6 +219,7 @@ function compile(sorted,staging,root,deployed,t,profileId) {
       if(saveRules&&mod.handlers?.some(h=>h.quest?.defeat))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
       if((legacy||records||scenes)&&(mod.state||mod.handlers?.some(h=>h.quest!==undefined||h.when!==undefined)))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
       if((legacy&&mod.database?.add!==undefined)||((legacy||records)&&(mod.scenes||mod.database?.sequence)))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
+      if(mod.scenes?.some(s=>s.models?.length)&&digest(code)!==modelBuild)throw Error(t('Scene model edits require Modding Foundation 1.8.34 or later.'));
       describe(mod);
       const id=name.slice(0,-5);
       if(mod.icons&&mod.modId!==undefined&&mod.modId!==id)throw Error('Portrait owner mismatch');
@@ -223,7 +234,7 @@ function compile(sorted,staging,root,deployed,t,profileId) {
     const backup=file+'.vortex_backup';
     const base=replacement?path.join(replacement.dir,rel):fs.existsSync(backup)?backup:file;
     if(rel===sheet&&base===file&&(deployed.has(path.normalize(rel).toLowerCase())||!fs.existsSync(file)))return packedSheet(root);
-    if(base===file&&deployed.has(path.normalize(rel).toLowerCase()))throw Error(t('Missing original game file')+' В· '+rel);
+    if(base===file&&deployed.has(path.normalize(rel).toLowerCase()))throw Error(t('Missing original game file')+' · '+rel);
     return bytes(base,33554432);
   }
   if(!entries.some(e=>e.mod.icons))return engine.exports.merge(root,entries,readBase).files;
@@ -281,7 +292,7 @@ function register(context,selectors,util,t) {
       for(const name of s.outputs) {
         const key=Object.keys(s.files).find(rel=>rel.toLowerCase()===name.toLowerCase());
         const data=s.files[key];
-        if(!data)throw Error(t('No merged output')+' В· '+name);
+        if(!data)throw Error(t('No merged output')+' · '+name);
         const dest=path.join(out,key);
         await fs.promises.mkdir(path.dirname(dest),{recursive:true});
         await fs.promises.writeFile(dest,data);
@@ -289,7 +300,7 @@ function register(context,selectors,util,t) {
     } catch(err) {
       const invalid=/^(\d-[A-F0-9]{8}-\w+) Unsupported character (U\+[A-F0-9]+) for (windows-125[12])$/.exec(err.message);
       const detail=invalid?t('Character cannot be saved in the selected encoding.')+' '+invalid.slice(1).join(' '):err.message;
-      api.sendNotification({id:'zan-merge',type:'error',message:t('ZanZarah merge failed')+' В· '+detail});
+      api.sendNotification({id:'zan-merge',type:'error',message:t('ZanZarah merge failed')+' · '+detail});
       throw err;
     }
   },'root');

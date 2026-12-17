@@ -107,3 +107,14 @@ it('identifies only the matching fairy reservation in a blocked slot',()=>{
     expect(notify('188')).toBeUndefined();
   }finally{rmSync(temp,{recursive:true,force:true});}
 });
+
+it('claims only matching section, model occurrence and field',()=>{
+  const keys=(field:string,key='7:0',section='Models_v3')=>[...outputsFor({version:1,scenes:[{
+    name:'sc_0203',sha256:'a'.repeat(64),models:[{section,key,values:{[field]:1}}]
+  }]}).markers];
+  expect(keys('color')).toHaveLength(1);
+  expect(keys('color')).not.toEqual(keys('position'));
+  expect(keys('color')).not.toEqual(keys('color','7:1'));
+  expect(keys('color')).not.toEqual(keys('color','7:0','FOModels_v4'));
+  expect(()=>keys('../')).toThrow();
+});

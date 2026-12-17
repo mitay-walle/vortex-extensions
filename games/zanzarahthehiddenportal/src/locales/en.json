@@ -1,4 +1,5 @@
 {
+  "Scene model edits require Modding Foundation 1.8.34 or later.": "Scene model edits require Modding Foundation 1.8.34 or later.",
   "Slot {{slot}} blocked. Check the save and fairy database.": "Slot {{slot}} blocked. Check the save and fairy database.",
   "Slot {{slot}} blocked. Restore {{mod}} for fairy {{uid}} and deploy again.": "Slot {{slot}} blocked. Restore {{mod}} for fairy {{uid}} and deploy again.",
   "Slot {{slot}} blocked. Fairy {{uid}} needs card {{saved}}. Restore the matching campaign or mods.": "Slot {{slot}} blocked. Fairy {{uid}} needs card {{saved}}. Restore the matching campaign or mods.",
