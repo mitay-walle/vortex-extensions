@@ -166,6 +166,17 @@ it.skipIf(!process.env.ZAN_RELEASES)('installs upscale only through Foundation a
     await check('z',true);
     expect(readFileSync(exe).toString('ascii',0x1c8908,0x1c890e)).toBe('wiz000');
     expect(readFileSync(custom,'utf8')).toBe('custom sheet');
+    for(const name of ['ITM000','CLS000','CLS001','FSP000','INF000','LOG000']){
+      for(const suffix of name==='ITM000'?['T']:['T','M']){
+        const rel='Resources/Bitmaps/'+name+suffix+'.BMP';
+        const bytes=native('./merge').packedSheet(join(process.env.ZAN_STEAM_ORIGINAL!,'../..'),rel);
+        bytes[bytes.readUInt32LE(10)]^=1;
+        writeFileSync(join(root,rel),bytes);
+      }
+    }
+    await check('z',true);
+    expect(readFileSync(exe).toString('ascii',0x1c8900,0x1c8906)).toBe('itm000');
+    expect(readFileSync(exe).subarray(0x35cd1,0x35cdb)).toEqual(original.subarray(0x35cd1,0x35cdb));
   } finally { rmSync(root,{recursive:true,force:true}); }
 },180000);
 function strings(english:boolean) {

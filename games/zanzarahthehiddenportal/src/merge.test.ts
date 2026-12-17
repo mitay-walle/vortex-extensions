@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, copyFileSync, readdirSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 const { install, register, compile, describe: outputsFor } = createRequire(import.meta.url)('./merge.js');
 
 it('routes source archives and exposes shared fields to native rules without claiming Tools samples',()=>{
@@ -118,3 +119,82 @@ it('claims only matching section, model occurrence and field',()=>{
   expect(keys('color')).not.toEqual(keys('color','7:0','FOModels_v4'));
   expect(()=>keys('../')).toThrow();
 });
+
+it.skipIf(!process.env.ZAN_RELEASES||!process.env.ZAN_STEAM_ORIGINAL)('composes item and inline PNGs over Steam atlases, retaining markers and masks',()=>{
+  const stage=mkdtempSync(join(tmpdir(),'zan-icons-'));
+  const root=join(process.env.ZAN_STEAM_ORIGINAL!,'../..');
+  const releases=process.env.ZAN_RELEASES!;
+  const {packedSheet}=createRequire(import.meta.url)('./merge.js');
+  const names=['ITM000','CLS000','CLS001','FSP000','INF000','LOG000'];
+  const mods=['tools','red','blue'].map(installationPath=>({installationPath,type:'root'}));
+  const tools=join(stage,'tools');
+  const deployed=new Set<string>();
+  const run=()=>compile(mods,stage,root,deployed,String,'atlas');
+  try {
+    mkdirSync(join(tools,'Data'),{recursive:true});
+    for(const n of ['01','04']){
+      const f='Data/_fb0x'+n+'.fbs';
+      copyFileSync(join(root,f),join(tools,f));
+    }
+    const zip=readdirSync(releases).filter(f=>/^ZanZarah-Modding-Tools-.*zip$/.test(f)).sort((a,b)=>a.localeCompare(b,'en',{numeric:true})).at(-1)!;
+    execFileSync('tar',['-xf',join(releases,zip),'-C',tools,'System/ZanScripts/ZanMerge.cjs']);
+    const file='icons/p.png';
+    const item={db:4,uid:'23173793',file};
+    function stageIcons(modId:string,icons:object[],png?:string){
+      const dir=join(stage,modId,'Configs/ZanMerge'), art=join(dir,'Portraits',modId);
+      mkdirSync(join(art,'icons'),{recursive:true});
+      if(png)writeFileSync(join(art,file),Buffer.from(png,'base64'));
+      writeFileSync(join(dir,modId+'.json'),JSON.stringify({version:1,modId,icons}));
+    }
+    const frames=(frame:number)=>names.map(sheet=>({sheet,frame,file}));
+    stageIcons('red',[item,...frames(0).slice(1)],'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DQAAAEgQGALFXOsAAAAABJRU5ErkJggg==');
+    stageIcons('blue',frames(1),'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPj/HwADAgH/5ncLrgAAAABJRU5ErkJggg==');
+    const rel=(name:string)=>'Resources/Bitmaps/'+name+'.BMP';
+    for(const name of names)for(const suffix of ['T','M'])deployed.add(join(rel(name+suffix)).toLowerCase());
+    const files=run();
+    expect(Object.keys(files)).toHaveLength(11);
+    for(const name of names){
+      let end=0;
+      for(const suffix of name==='ITM000'?['T']:['T','M']){
+        const key=rel(name+suffix), base=packedSheet(root,key), got=files[key];
+        const w=base.readInt32LE(18),h=base.readInt32LE(22),b=base.readUInt16LE(28)/8;
+        const start=base.readUInt32LE(10),stride=(b*w+3)&~3;
+        const top=start+(h-1)*stride;
+        if(suffix==='T')while(end<w&&!base.readUIntLE(top+3*end++,3)){}
+        const second=end;
+        if(suffix==='T')while(end<w&&!base.readUIntLE(top+3*end++,3)){}
+        if(suffix==='T'){
+          expect(got[start+2]).toBeGreaterThan(0);
+          expect(got[start+second*b]).toBe(255);
+        }else expect(got[start]).toBe(128);
+        for(let y=0;y<h-1;y++)got.copy(base,start+y*stride,start+y*stride,start+y*stride+end*b);
+        expect(got.equals(base),key).toBe(true);
+      }
+    }
+    // A replacement may add items beyond the 84 retail frames.
+    const texture=rel('ITM000T');
+    mkdirSync(join(tools,'Resources/Bitmaps'),{recursive:true});
+    stageIcons('blue',[{sheet:'ITM000',frame:94,file}]);
+    expect(()=>run()).toThrow(/Use UID/);
+    const start=files[texture].readUInt32LE(10);
+    if(process.env.ZAN_ITEM_OVERRIDE){
+      const originalSheet=join(root,texture);
+      copyFileSync(originalSheet,join(tools,texture));
+      const original=readFileSync(originalSheet),merged=run()[texture];
+      expect(merged.length).toBe(original.length);
+      const size=merged.readInt32LE(22)-1;
+      expect(merged.readInt32LE(18)).toBe(95*size);
+      for(let i=0;i<size;i++){
+        const left=start+i*((95*size*3+3)&~3);
+        expect(merged.subarray(left+3*size,left+282*size).equals(original.subarray(left+3*size,left+282*size))).toBe(true);
+        expect(merged[left+282*size]).toBe(255);
+      }
+    }
+    stageIcons('blue',[frames(0)[0]]);
+    expect(run()[texture][start]).toBe(255);
+    stageIcons('blue',[item,frames(0)[0]]);
+    expect(()=>run()).toThrow(/duplicate frame/);
+    stageIcons('blue',[{...item,uid:'FFFFFFFF'}]);
+    expect(()=>run()).toThrow(/Unknown item/);
+  } finally {rmSync(stage,{recursive:true,force:true});}
+},30000);

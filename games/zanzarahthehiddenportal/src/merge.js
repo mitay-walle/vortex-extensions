@@ -6,6 +6,12 @@ const gameId = 'zanzarahthehiddenportal';
 const folder = 'Configs/ZanMerge';
 const bundle = 'System/ZanScripts/ZanMerge.cjs';
 const sheet='Resources/Bitmaps/WIZ000T.BMP';
+const iconBuild='4ba79aa844aa5af04d91cb03a7e6965c579e9ab1baab089d731654b2ad67f45d';
+const inlineSheets=['CLS000','CLS001','FSP000','INF000','LOG000'];
+function atlas(rel) {
+  return rel===sheet||rel==='Resources/Bitmaps/ITM000T.BMP'||
+    inlineSheets.some(name=>['T','M'].some(k=>rel==='Resources/Bitmaps/'+name+k+'.BMP'));
+}
 const modelBuild='23d62357b5a98a9c2e02df1eda84b595c374c8946bb3e4bd4ad7981ecb719c40';
 const portraitBuild='ef7dfc14ff81055baf6c6e2f3100c5581341e19090c425090fe89f63701c717e';
 const approved = 'c5f9ce873e64d6d2ef7b45fadb8ac87a439f5c8f66af4b2301de634998d37073';
@@ -100,11 +106,24 @@ function describe(mod) {
   }
   if(mod.icons!==undefined) {
     if(!Array.isArray(mod.icons)||!mod.icons.length)throw Error('icons');
-    outputs.add(sheet);
     for(const icon of mod.icons){
-      const marker='portrait-'+icon.uid;
-      if(icon.db!==1||!/^[A-F0-9]{8}$/.test(icon.uid)||typeof icon.file!=='string'||
-         !/^icons\/[\w-]+\.png$/i.test(icon.file)||markers.has(marker))throw Error('icon');
+      const {db,uid,file,sheet:name,frame}=icon;
+      if(typeof file!=='string'||!/^icons\/[\w-]+\.png$/i.test(file))throw Error('icon');
+      let marker;
+      if(db===1||db===4){
+        if(name!==undefined||frame!==undefined||typeof uid!=='string'||!/^[A-F0-9]{8}$/.test(uid))throw Error('icon UID');
+        outputs.add(db===1?sheet:'Resources/Bitmaps/ITM000T.BMP');
+        marker=(db===1?'portrait-':'item-')+uid;
+      }else{
+        const symbol=uid!==undefined;
+        if(db!==undefined||(symbol?(typeof uid!=='string'||!/^[A-F0-9]{8}$/.test(uid)||frame!==undefined||name==='ITM000'):
+           (!Number.isInteger(frame)||frame<0||frame>65535))||
+           !(name==='ITM000'||inlineSheets.includes(name)))throw Error('inline icon');
+        outputs.add('Resources/Bitmaps/'+name+'T.BMP');
+        if(name!=='ITM000')outputs.add('Resources/Bitmaps/'+name+'M.BMP');
+        marker='inline-'+name+'-'+(symbol?'uid-'+uid:frame);
+      }
+      if(markers.has(marker))throw Error('duplicate icon');
       markers.add(marker);
     }
   }
@@ -156,7 +175,8 @@ function install(files,dir,t) {
 }
 
 // Retail Steam DATA_0.PAK uses offsets relative to the end of the directory + 4.
-function packedSheet(root){
+function packedSheet(root,rel=sheet){
+  if(!atlas(rel))throw Error('Invalid atlas');
   const fd=fs.openSync(path.join(root,'Resources/DATA_0.PAK'),'r');
   try {
     const header=Buffer.alloc(4*1024*1024);
@@ -167,14 +187,14 @@ function packedSheet(root){
     for(let i=0;i<count;i++){
       const len=header.readUInt32LE(at);at+=4;
       if(len>1024||at+len+8>n)throw Error('Invalid DATA_0.PAK directory');
-      if(header.toString('ascii',at,at+len).replace(/\\/g,'/').toLowerCase()==='../'+sheet.toLowerCase()){
-        offset=header.readUInt32LE(at+len);size=header.readUInt32LE(at+len+4);
+      if(header.toString('ascii',at,at+len).replace(/\\/g,'/').toLowerCase()==='../'+rel.toLowerCase()){
+        offset=header.readUInt32LE(at+len);size=header.readUInt32LE(at+len+4)-8;
       }
       at+=len+8;
     }
-    if(!size||size>33554432)throw Error('Missing '+sheet);
+    if(!(size>0&&size<=33554432))throw Error('Missing '+rel);
     const data=Buffer.alloc(size);
-    if(fs.readSync(fd,data,0,size,at+4+offset)!==size)throw Error('Incomplete '+sheet);
+    if(fs.readSync(fd,data,0,size,at+4+offset)!==size)throw Error('Incomplete '+rel);
     return data;
   } finally {fs.closeSync(fd);}
 }
@@ -201,11 +221,12 @@ function compile(sorted,staging,root,deployed,t,profileId) {
   const locate=rel=>mods.findLast(m=>m.allows(rel)&&fs.existsSync(path.join(m.dir,rel)));
   const tools=locate(bundle);
   const code=tools&&bytes(path.join(tools.dir,bundle),262144);
+  const inline=code&&digest(code)===iconBuild;
   const legacy=code&&digest(code)===previous;
   const records=code&&digest(code)===recordsOnly;
   const scenes=code&&digest(code)===scenesOnly;
   const saveRules=code&&digest(code)===saveRulesOnly;
-  if(!code||(!legacy&&!records&&!scenes&&!saveRules&&digest(code)!==linkedQuests&&digest(code)!==mixedTables&&digest(code)!==approved&&digest(code)!==portraitBuild&&digest(code)!==modelBuild))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
+  if(!code||(!inline&&!legacy&&!records&&!scenes&&!saveRules&&digest(code)!==linkedQuests&&digest(code)!==mixedTables&&digest(code)!==approved&&digest(code)!==portraitBuild&&digest(code)!==modelBuild))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
   // Only compile the verified bytes. Never require third-party files from staging.
   const engine={exports:{}};
   require('node:vm').compileFunction(code.toString('utf8'),['require','module','__dirname'])(require,engine,__dirname);
@@ -219,8 +240,9 @@ function compile(sorted,staging,root,deployed,t,profileId) {
       if(saveRules&&mod.handlers?.some(h=>h.quest?.defeat))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
       if((legacy||records||scenes)&&(mod.state||mod.handlers?.some(h=>h.quest!==undefined||h.when!==undefined)))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
       if((legacy&&mod.database?.add!==undefined)||((legacy||records)&&(mod.scenes||mod.database?.sequence)))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
-      if(mod.scenes?.some(s=>s.models?.length)&&digest(code)!==modelBuild)throw Error(t('Scene model edits require Modding Foundation 1.8.34 or later.'));
+      if(!inline&&mod.scenes?.some(s=>s.models?.length)&&digest(code)!==modelBuild)throw Error(t('Scene model edits require Modding Foundation 1.8.34 or later.'));
       describe(mod);
+      if(!inline&&mod.icons?.some(icon=>icon.db!==1))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
       const id=name.slice(0,-5);
       if(mod.icons&&mod.modId!==undefined&&mod.modId!==id)throw Error('Portrait owner mismatch');
       entries.push({name,mod:{...mod,modId:mod.modId??id},dir:path.join(dir,'Portraits',id)});
@@ -228,12 +250,12 @@ function compile(sorted,staging,root,deployed,t,profileId) {
   }
   function readBase(rel) {
     const world=rel.startsWith('Resources/Worlds/')&&rel.endsWith('.scn')&&sceneName.test(rel.slice(17,-4));
-    if(!world&&rel!==sheet&&!target.test(rel))throw Error('Invalid merge target');
+    if(!world&&!atlas(rel)&&!target.test(rel))throw Error('Invalid merge target');
     const replacement=locate(rel);
     const file=path.join(root,rel);
     const backup=file+'.vortex_backup';
     const base=replacement?path.join(replacement.dir,rel):fs.existsSync(backup)?backup:file;
-    if(rel===sheet&&base===file&&(deployed.has(path.normalize(rel).toLowerCase())||!fs.existsSync(file)))return packedSheet(root);
+    if(atlas(rel)&&base===file&&(deployed.has(path.normalize(rel).toLowerCase())||!fs.existsSync(file)))return packedSheet(root,rel);
     if(base===file&&deployed.has(path.normalize(rel).toLowerCase()))throw Error(t('Missing original game file')+' · '+rel);
     return bytes(base,33554432);
   }
@@ -243,7 +265,7 @@ function compile(sorted,staging,root,deployed,t,profileId) {
   const directory=path.dirname(registry);
   const before=fs.existsSync(registry)?source(registry):undefined;
   const result=engine.exports.compileProfile(root,entries,readBase,before);
-  if(result.mapping.records.length&&JSON.stringify(result.mapping)!==JSON.stringify(before)){
+  if((result.mapping.records.length||result.mapping.items?.records.length)&&JSON.stringify(result.mapping)!==JSON.stringify(before)){
     fs.mkdirSync(directory,{recursive:true});
     const tmp=registry+'.'+crypto.randomUUID()+'.tmp';
     try{
@@ -269,7 +291,13 @@ function register(context,selectors,util,t) {
     return {
       filter(file) {
         const rel=path.relative(staging,file).split(path.sep).slice(1).join('/');
-        if(/^Configs\/ZanMerge\/Portraits\/[\w.-]+\/icons\/[\w-]+\.png$/i.test(rel)){session.outputs=[sheet];return true;}
+        if(/^Configs\/ZanMerge\/Portraits\/[\w.-]+\/icons\/[\w-]+\.png$/i.test(rel)){
+          const id=rel.split('/')[3];
+          if(!idPattern.test(id))throw Error('Invalid icon owner');
+          const owner=source(path.resolve(path.dirname(file),'../../../'+id+'.json'));
+          session.outputs=describe(owner).outputs.filter(atlas);
+          return true;
+        }
         if(/^Configs\/ZanMerge\/Fields\/[^/]+\.claim$/i.test(rel)){session.outputs=[];return true;}
         if(!/^Configs\/ZanMerge\/[a-z0-9][a-z0-9.-]{0,63}\.json$/i.test(rel))return false;
         session.outputs=describe(source(file)).outputs;
