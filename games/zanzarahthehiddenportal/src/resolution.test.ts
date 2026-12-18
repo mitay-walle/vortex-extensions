@@ -136,6 +136,16 @@ it.skipIf(!process.env.ZAN_RELEASES)('installs upscale only through Foundation a
       const {flags,clean}=controls.split(readFileSync(exe),original);
       expect(clean.equals(lang ? patch(original,stock,true) : original)).toBe(true);
       expect(flags.fullUI).toBe(lang);
+      const deployed=readFileSync(exe);
+      if(lang) {
+        expect(deployed.readInt32LE(0x1a3fb7)+0x5a3fbb).toBe(0x640125);
+        expect(deployed.readUInt32LE(0x591f0)).toBe(454);
+        const damaged=Buffer.from(deployed);
+        damaged[0x21176c]^=1;
+        expect(()=>controls.split(damaged,original)).toThrow();
+      } else {
+        expect(deployed.readUInt32LE(0x591f0)).toBe(470);
+      }
       expect(!!flags.tools).toBe(bridge);
       expect(flags.menu).toBe(menu);
     };

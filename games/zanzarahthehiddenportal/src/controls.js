@@ -711,7 +711,8 @@ function undoSheets(image) {
   let lang;
   const unchanged=(offset,name)=>independent.has(name) && (image.toString('ascii',offset,offset+6)===name);
   if(image.length<0x212000 || image.readUInt32LE(0x320)!==(0x900))return;
-  lang=image.toString('ascii',0x1c88d8,0x1c88d9);
+  const nativeFonts=[0,1,2,3,4].every(i=>image.toString('ascii',0x1c88d8-16*i,0x1c88de-16*i)==='fnt00'+i);
+  lang=nativeFonts?'z':image.toString('ascii',0x1c88d8,0x1c88d9);
   if(lang!=='z' && lang!=='r' && lang!=='u')return;
   const fontLang=lang;
   if(lang==='u')lang='z';
@@ -757,6 +758,13 @@ function undoSheets(image) {
     [0x211151,uiCode.subarray(0x51,0x5a),replies?Buffer.concat([jumpAt(0x240151,0x640580),Buffer.alloc(4,0x90)]):physicalBanner?Buffer.from("813e785f5a00743690","hex"):Buffer.alloc(9,0x90)],
   ];
   const call=(p,old,to)=>changes.push([p,callAt(p,old),callAt(p,to)]);
+  // Only the NPC face constructor can opt into a triple-density raster.
+  // Leave native and custom sizes unchanged. Reuse the menu size conversion
+  // at 640649 for a 180x180 face (logical 60x60).
+  if(image.subarray(0x6aae5,0x6aaea).equals(callAt(0x6aae5,0x640624))){
+    Buffer.from('ff742404e8ad31f2ff8b480c3b4810750881f9b4000000740cc20400','hex').copy(code,0x24);
+    call(0x6aae5,0x5637da,0x640624);
+  }
   // The unframed reply strip is bottom-left anchored. The temporary
   // marker replaces packed mouse coordinates only inside this draw and
   // is restored before cursor drawing. See Overhaul/strip.py.
@@ -854,6 +862,7 @@ function undoSheets(image) {
       [p,0x1c88d8-16*i,'fnt00'+i,(i===4?'z':fontLang)+'fn00'+i,true]),
   ]){
     // LOG000 shares its literal with a 3D texture. Check the bitmap call on rollback.
+    if(nativeFonts && /^fnt00[0-4]$/.test(name))continue;
     if(name==='log000' ? image.subarray(site,site+5).equals(callAt(site,0x55d248)) : unchanged(offset,name))continue;
     if(name==='log000' && !legacyLogo) {
       changes.push([0x35cd1,Buffer.from('6870885c006868885c00','hex'),Buffer.from('68080864006800086400','hex')]);
@@ -1086,6 +1095,34 @@ const titlePos=0x621ca;
 const stockNext=Buffer.from('e8a1310d008b4b04506a00e8a1acfcff8bc881c1e0000000e8d4030000992bc2d1f8894508db4508d86dece876310d0050','hex');
 const centeredNext=Buffer.from('ddd88b4b048b8114090000d1e805b4000000508b91d40d00008b81100900002b4208d1e850909090909090909090909090','hex');
 
+// Steam MPB003T embeds the lobby fields in a 1024x768 bitmap. The native
+// controls are centered in 480 logical lines. Keep the full clear and adjust
+// only the following blit, including when Overhaul wraps the prelude draw.
+// Use the padding after the input jump, sheet draw and tooltip return.
+const lobbyEdits = [
+  [0x1a3fb6,callAt(0x1a3fb6,0x508270),callAt(0x1a3fb6,0x640125)],
+  // 4591ee: version baseline needs space below the Back / Join buttons.
+  [0x591ee,Buffer.from('81c7d6010000','hex'),Buffer.from('81c7c6010000','hex')],
+  // [esi+38] is the current view. Only [esi+98] uses MPB003T (4271ce).
+  [0x211125,Buffer.alloc(27),Buffer.from('8b46383b86980000000f853c81ecff8b4c24088b410ce923030000','hex')],
+  // Rect at [esp+8]. One quarter width = H * 256 / 480. Preserve EBX.
+  [0x211463,Buffer.alloc(29),Buffer.from('536a0f5bc1e00331d2f7f35b6bd0048d04408751082b5108e9ec020000','hex')],
+  // Center both signed differences before tail-calling the clipped draw.
+  [0x21176c,Buffer.alloc(20),Buffer.from('87410c2b410cd1fad1f88911894104e9f07aecff','hex')],
+];
+function lobbyLayout(image, restore) {
+  if (image.length < 0x212000 || image.readUInt32LE(0x324)!==0x240000 ||
+      !image.subarray(0x431fa,0x431ff).equals(jumpAt(0x431fa,0x640600))) return image;
+  if (restore && !image.subarray(0x1a3fb6,0x1a3fbb).equals(lobbyEdits[0][2])) return image;
+  for (const [at,before,after] of lobbyEdits) {
+    if (!image.subarray(at,at+before.length).equals(restore ? after : before))
+      throw Error('Unsupported game build.');
+  }
+  const out=restore ? Buffer.from(image) : image;
+  for (const [at,before,after] of lobbyEdits) (restore ? before : after).copy(out,at);
+  return out;
+}
+
 function compose(base,flags,modes,tools) {
   const image=require('./ui-cache').install(composeDisplay(base,flags,modes,tools));
   if (flags.display && !flags.menu) {
@@ -1106,6 +1143,7 @@ function compose(base,flags,modes,tools) {
       image.write(body,at,'hex');
     }
   }
+  lobbyLayout(image,false);
   return flags.state ? require('./state-hooks').install(image,flags.verbose,flags.fairyGuard) : image;
 }
 function composeDisplay(base,flags,modes,tools) {
@@ -1207,7 +1245,7 @@ function undoPreview(clean,original) {
 }
 
 function split(current, original) {
-  if(original)current=restoreNativeRetreat(current);
+  if(original)current=lobbyLayout(restoreNativeRetreat(current),true);
   // Reverse the authenticated post-cache layer before validating state and UI ownership.
   if (original && [0x2c00,0x2bfc,0x2bf8,0x2bf4,0x2bf0].includes(current.readUInt32LE(0x2d0))) {
     const ranges=[[720, 4], [2173984, 992], [493248, 5], [414290, 5], [413627, 5], [671689, 5], [293114, 5]];

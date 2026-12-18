@@ -116,7 +116,13 @@ function describe(mod) {
       const {db,uid,file,sheet:name,frame}=icon;
       if(typeof file!=='string'||!/^icons\/[\w-]+\.png$/i.test(file))throw Error('icon');
       let marker;
-      if(db===1||db===4){
+      if(db===5){
+        const {body,size=60}=icon;
+        if(name!==undefined||typeof body!=='string'||!/^[A-Z0-9_]{1,32}$/.test(body)||![60,180].includes(size))throw Error('face');
+        if(frame===undefined?typeof uid!=='string'||!/^[A-F0-9]{8}$/.test(uid):uid!==undefined||!Number.isInteger(frame)||frame<0||frame>=44)throw Error('face identity');
+        outputs.add('Resources/Bitmaps/FACES/'+body+'.BMP');
+        marker=frame===undefined?'npc-'+uid:'face-'+frame;
+      }else if(db===1||db===4){
         if(name!==undefined||frame!==undefined||typeof uid!=='string'||!/^[A-F0-9]{8}$/.test(uid))throw Error('icon UID');
         outputs.add(db===1?sheet:'Resources/Bitmaps/ITM000T.BMP');
         marker=(db===1?'portrait-':'item-')+uid;
@@ -227,7 +233,8 @@ function compile(sorted,staging,root,deployed,t,profileId) {
   const locate=rel=>mods.findLast(m=>m.allows(rel)&&fs.existsSync(path.join(m.dir,rel)));
   const tools=locate(bundle);
   const code=tools&&bytes(path.join(tools.dir,bundle),262144);
-  const spatial=code&&digest(code)===spatialBuild;
+  const faces=code&&digest(code)==='6cd1504ce75a8e6d9d38d0900ebf016206aa7772e7aae55c58c88f5fb51d35f2';
+  const spatial=faces||(code&&digest(code)===spatialBuild);
   const inline=spatial||(code&&digest(code)===iconBuild);
   const legacy=code&&digest(code)===previous;
   const records=code&&digest(code)===recordsOnly;
@@ -250,6 +257,7 @@ function compile(sorted,staging,root,deployed,t,profileId) {
       if(!spatial&&mod.scenes?.some(s=>s.objects?.length))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
       if(!inline&&mod.scenes?.some(s=>s.models?.length)&&digest(code)!==modelBuild)throw Error(t('Scene model edits require Modding Foundation 1.8.34 or later.'));
       describe(mod);
+      if(!faces&&mod.icons?.some(icon=>icon.db===5))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
       if(!inline&&mod.icons?.some(icon=>icon.db!==1))throw Error(t('Enable the matching ZanZarah Modding Tools for automatic merging.'));
       const id=name.slice(0,-5);
       if(mod.icons&&mod.modId!==undefined&&mod.modId!==id)throw Error('Portrait owner mismatch');
@@ -257,6 +265,12 @@ function compile(sorted,staging,root,deployed,t,profileId) {
     }
   }
   function readBase(rel) {
+    if(/^Resources\/Models\/actorsex\/[A-Z0-9_]+\.aed$/.test(rel)){
+      const source=locate(rel);
+      const file=path.join(source?source.dir:root,rel);
+      if(!source&&deployed.has(path.normalize(rel).toLowerCase()))return;
+      return fs.existsSync(file)?bytes(file,1048576):undefined;
+    }
     const world=rel.startsWith('Resources/Worlds/')&&rel.endsWith('.scn')&&sceneName.test(rel.slice(17,-4));
     if(!world&&!atlas(rel)&&!target.test(rel))throw Error('Invalid merge target');
     const replacement=locate(rel);
