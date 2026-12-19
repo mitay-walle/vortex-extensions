@@ -16,9 +16,10 @@ const copy = (from, to = path.basename(from)) => fs.copyFileSync(from, 'dist/' +
 // dist is generated. Avoid shipping stale modules or removed translations.
 fs.rmSync('dist', { recursive: true, force: true });
 fs.mkdirSync('dist');
-if (id === 'bloodborne' || id === 'maxpayne') {
+if (id === 'guitarheroworldtour' || id === 'bloodborne' || id === 'maxpayne') {
   copy('info.json');
-  copy(id === 'bloodborne' ? 'gameart.png' : 'gameart.jpg');
+  if (id === 'guitarheroworldtour') copy('README.txt');
+  copy(id === 'maxpayne' ? 'gameart.jpg' : 'gameart.png');
   for (const file of fs.readdirSync('src')) if (file.endsWith('.js')) copy('src/' + file);
 } else if (id === 'spore' || id === 'sporegalacticadventures') {
   for (const file of ['game.js', 'gameart.png', 'info.json', '../spore-base/index.js', '../spore-base/modapi-launcher.png']) copy(file);

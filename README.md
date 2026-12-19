@@ -10,6 +10,7 @@ Drop the downloaded ZIP into **Extensions** in Vortex and restart when prompted.
 | --- | --- |
 | American McGee’s Alice | [Nexus Mods](https://www.nexusmods.com/site/mods/2621) |
 | Bloodborne (Supermedo Windows) | WIP |
+| Guitar Hero World Tour | WIP |
 | Heavy Metal F.A.K.K. 2 | [Nexus Mods](https://www.nexusmods.com/site/mods/2620) |
 | Mafia II (Classic) | [Nexus Mods](https://www.nexusmods.com/site/mods/2619) |
 | Max Payne | WIP |

@@ -1,0 +1,14 @@
+{
+  "id": "guitarheroworldtour",
+  "name": "Guitar Hero World Tour",
+  "version": "0.2.0",
+  "author": "Mitaywalle",
+  "namespace": "guitarheroworldtour",
+  "gameId": 3946,
+  "description": "Game support for Guitar Hero World Tour with Definitive Edition. Supports user content, DATA replacements, plugins and ReShade. GHWT:DE is required separately.",
+  "contributes": {
+    "games": {
+      "guitarheroworldtour": { "nexusGameId": 3946, "name": "Guitar Hero World Tour" }
+    }
+  }
+}
