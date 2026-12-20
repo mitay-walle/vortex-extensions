@@ -6,10 +6,10 @@ Game support extensions for the Vortex mod manager.
 
 Drop the downloaded ZIP into **Extensions** in Vortex and restart when prompted. **WIP** means work in progress.
 
-| Game | Nexus Mods |
+| Game | Download |
 | --- | --- |
 | American McGee’s Alice | [Nexus Mods](https://www.nexusmods.com/site/mods/2621) |
-| Bloodborne (Supermedo Windows) | WIP |
+| Bloodborne (Supermedo Windows) | [GitHub prerelease](https://github.com/mitay-walle/vortex-extensions/releases/tag/bloodborne-v0.1.0) |
 | Guitar Hero World Tour | WIP |
 | Heavy Metal F.A.K.K. 2 | [Nexus Mods](https://www.nexusmods.com/site/mods/2620) |
 | Mafia II (Classic) | [Nexus Mods](https://www.nexusmods.com/site/mods/2619) |
