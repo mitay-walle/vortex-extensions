@@ -3,7 +3,7 @@ const fs = require('fs').promises;
 const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
-const { selectors, util, actions } = require('vortex-api');
+const { selectors, util, actions, log } = require('vortex-api');
 const {inspect, parse, patch, stock} = require('./resolution');
 const controls = require('./controls');
 const gameId = 'zanzarahthehiddenportal';
@@ -86,7 +86,7 @@ async function initializeBindings(root, oldPreset) {
   if (next) await commit({file,backup,current},next);
 }
 
-async function hasTools(root) {
+async function hasTools(root,features={}) {
   // Keep the installed Tools 1.0 pair compatible during the UI Upscale update.
   // Never mix bridge and renderer files from different builds.
   const legacy = {
@@ -111,7 +111,9 @@ async function hasTools(root) {
     const horizontalPair={"ZanBridge.dll": "539B347A3F4AC12E1F107E0E2913677DFF4CA1BD6141FF4ABC39E98FAA16C3DC", "ZanUI.dll": "1AFE5B964981CDD3F75854D827EAC51FF2006C7D20A4F1FBF1B52B07FBC36FD8"};
     const pointerBridge='B9271BB494B297551DB51EC1510D0CCAF75E784A524D9D03071006543EC6DCE2';
     const pointerUI='05539B4970DAB265AAAF14A836956F1DB17DE0C263E521548DAFE634F22D6E8C';
-    let pointerPairs=[
+    const bookPair={'ZanBridge.dll':'AB2AEEFEEB323B8F64ADBB5C93F1DDF370DA278B54BC89D06928FE4E459167EB','ZanUI.dll':'62916F07027FAADF5DCB4C74FA2963571BEEBB07C5E4C779B105DE78A72C1BD1'};
+    const alignedBook={...bookPair,'ZanBridge.dll':'6EB29D4D905E3A279C7B2CE2C9DD800DBCA8CEDA0B3C091D6BA7F773B2538EEC'};
+    let pointerPairs=[bookPair,alignedBook,
       {'ZanBridge.dll':pointerBridge, 'ZanUI.dll':'491EDAD3E548E773CCA5520F6F83C7D421E87A7A374815A0076BD3B8633B5598'},
       {'ZanBridge.dll':pointerBridge, 'ZanUI.dll':pointerUI},
       {'ZanBridge.dll':'A30123C4824A52C07E129FE827C43E10FFA9BA94A9C8DDDA0E210C57908CAF6F', 'ZanUI.dll':pointerUI},
@@ -120,6 +122,7 @@ async function hasTools(root) {
       {'ZanBridge.dll':'5AEA2083167A05A2284F8400DA8BFDDB296961565D45CC14E0316B1A17E16640', 'ZanUI.dll':pointerUI},
       {'ZanBridge.dll':'04AA70E93CEE246DE8A5C703028E1D3070C9D7657A10B7981520F6EAB1034621', 'ZanUI.dll':'837F580FC43778171FAA0D10B2691361396BA9C74BEA5C6ABF3EAC371CB7E02D'},
       {'ZanBridge.dll':'9B8CF1C58B0105849AE7A96F7584C9067CC859870013CB8CC112715F38B7C1AD', 'ZanUI.dll':'837F580FC43778171FAA0D10B2691361396BA9C74BEA5C6ABF3EAC371CB7E02D'},
+      {'ZanBridge.dll':'823C4A8D54DC2F91766C8986A833DF2585C5A4A46FA1014A22E15E48FE957638', 'ZanUI.dll':'0C86ADCA96435CC9BF51B4A96D487BE710AB25EB4ACEDCB73F3D2045332977C9'},
       {'ZanBridge.dll':'823C4A8D54DC2F91766C8986A833DF2585C5A4A46FA1014A22E15E48FE957638', 'ZanUI.dll':'70E1C6597433AD41837DD92FD721712F89B6D9EA0A37A4A7021B9F6969A60014'},
       {'ZanBridge.dll':'823C4A8D54DC2F91766C8986A833DF2585C5A4A46FA1014A22E15E48FE957638', 'ZanUI.dll':'FB342B0DE45C70D60AD258A24AADDD86DAF6822686909E24FFD2F29E6AE05F93'},
       {'ZanBridge.dll':'823C4A8D54DC2F91766C8986A833DF2585C5A4A46FA1014A22E15E48FE957638', 'ZanUI.dll':'837F580FC43778171FAA0D10B2691361396BA9C74BEA5C6ABF3EAC371CB7E02D'},
@@ -150,6 +153,13 @@ async function hasTools(root) {
           '1BB3D755B39C362C13DA2D49F3C6094430EC1095A123B3CD29A201860E0951CE',
           '508E86462D7E6D677CD2BD541F1B99720C3D7C24AF18F475E2BF294F7B4F60A5'].includes(hash)));
     }
+    if(pointerPairs.includes(bookPair) || pointerPairs.includes(alignedBook)){
+      const config=path.join(root,'Configs','ZanUI','FairyBook.json');
+      features.book=await fs.stat(config).then(s=>s.isFile() && s.size<=65536,e=>{
+        if(e.code!=='ENOENT')throw e;
+        return false;
+      });
+    }
     return pointerPairs.length > 0 || horizontal || modal || paired || current || previous || designer;
   } catch (e) { if(e.code==='ENOENT') return false; throw e; }
 }
@@ -162,7 +172,11 @@ async function optionalTools(root) {
     if((await fs.stat(file)).size>262144)return;
     const bytes=await fs.readFile(file);
     const digest=require('crypto').createHash('sha256').update(bytes).digest('hex');
-    if(!['7302c844700cc2dbb9e531e14e9945c0d9f1192c7910015f4ece72c5478b1797',
+    if(!['317c31a834e5f940a365873aafd6bebd64cea3594b662b5a7991017c23cc6f06',
+         '80f4be6112601fa2b2b699bb5268c425d17315fb2349b465200a4842427c84ec',
+         'bc0f4c96f129503c22a4582cda91256217dc2385a63df78cb0f7b7c55775bf12',
+         '19cdbea3ce9624cc30b74152faa7ac77afa58cb32f60dbed3af35b3a1b9b7276',
+         '7302c844700cc2dbb9e531e14e9945c0d9f1192c7910015f4ece72c5478b1797',
       '8b6d5eaca099c70b849a05ca9e85e458c36ae67ec81899633df6557126c10b52',
       '01ee4f97e3da913558da4eb9d0fafde9e9dfb4d8a8217251ba5f2823f4cdaf9b',
       '5dbabf58e880dc1ca67d1b651c74be844deaa40ad656241a904f65c474a7fa6c',
@@ -196,10 +210,11 @@ async function autoFlags(root, invert) {
   } catch (err) { if (err.code !== 'ENOENT') throw err; }
   const engine=await optionalTools(root);
   const menu=!!engine && (engine.acceptsPreset?.(overhaul) || !!controls.approved(overhaul));
-  return {engine,invert:menu && invert, labels, menu, overhaul, display:true, tools:await hasTools(root), state:await require('./state-hooks').available(root),
+  const features={};
+  return {engine,invert:menu && invert, labels, menu, overhaul, display:true, tools:await hasTools(root,features), ...features, state:await require('./state-hooks').available(root),
     fairyGuard:await require('./state-hooks').available(root,'guard'),
     verbose:await require('./state-hooks').available(root,true),
-    ...await engine?.artworkFlags?.(root)};
+    ...await engine?.artworkFlags?.(root,require('./merge').packedSheet)};
 }
 
 // Optional per-install preset, independent of the Vortex profile and UI language.
@@ -294,14 +309,14 @@ function init(context) {
         const t = translator(api);
         step.source = parts ? t(parts[1]) + ': ' + parts[2] : t(step.source);
       }
-      return result;
+      return args[2]===gameId?require('./merge').packageClaims(result,args[1],translator(api)):result;
     }, ...rest);
   } });
   require('./gdl-entry').register(extension, saves);
   const active = () => selectors.activeGameId(api.getState()) === gameId;
   const t = translator(api);
   const checkReShade = require('./reshade').register(context,{selectors,actions},active,rootPath,t,ensureClosed);
-  if (context.registerMerge) require('./merge').register(context,selectors,util,t);
+  if (context.registerMerge) require('./merge').register(context,selectors,util,t,log);
   async function logs() {
     if (!active() || !rootPath()) return;
     try { await diagnostics.show(api, rootPath(), t); }
@@ -310,10 +325,18 @@ function init(context) {
   // Serialize activation, deployment and launch notifications. Never write a
   // running game or trust a stale profile flag over the deployed database.
   let pending = Promise.resolve();
-  function sync() {
+  function sync(render=false,purge=false) {
     pending = pending.then(async () => {
       if (!active() || !rootPath()) return;
-      await syncControls(rootPath());
+      const root=rootPath();
+      await syncControls(root);
+      if(render){
+        const staging=selectors.installPathForGame(api.getState(),gameId);
+        if(staging&&require('./merge').syncRendered(root,staging,purge)){
+          // Re-evaluate the independent HD artwork flags with the new images.
+          await syncControls(root);
+        }
+      }
     }).catch(err => {
       if (err.message === 'Close ZanZarah before changing the game executable.') return;
       api.sendNotification({type:'warning', id:'zan-controls-sync', message:t(err.message)});
@@ -347,7 +370,9 @@ function init(context) {
       await checkReShade(true);
     }
     api.events?.on('gamemode-activated', id => id === gameId ? activate() : checkReShade());
-    for (const event of ['did-deploy','did-purge']) api.onAsync(event, sync);
+    for (const event of ['did-deploy','did-purge']) api.onAsync(event, id=>{
+      if(api.getState().persistent.profiles[id]?.gameId===gameId)return sync(true,event==='did-purge');
+    });
     // Let Vortex release its deployment lock before installing dependencies.
     api.onAsync('did-deploy',async()=>{if(active())setTimeout(()=>checkReShade(true),500);});
     if (api.getState) return activate();

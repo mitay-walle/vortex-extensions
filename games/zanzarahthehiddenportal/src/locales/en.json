@@ -297,5 +297,13 @@
   "Vortex will enable and deploy the new files. Existing settings stay unchanged.": "Vortex will enable and deploy the new files. Existing settings stay unchanged.",
   "dgVoodoo2 is ready.": "dgVoodoo2 is ready.",
   "Graphics setup failed": "Graphics setup failed",
-  "Studio installation failed": "Studio installation failed"
+  "Studio installation failed": "Studio installation failed",
+  "Missing UID reference. Enable the owning mod or check the reference.": "Missing UID reference. Enable the owning mod or check the reference.",
+  "A mod uses a reserved UID. Update the conflicting mod. Saved IDs are unchanged.": "A mod uses a reserved UID. Update the conflicting mod. Saved IDs are unchanged.",
+  "A saved UID conflicts with the base. Check the game version and profile.": "A saved UID conflicts with the base. Check the game version and profile.",
+  "Two declarations claim the same resource or use the wrong owner. Check the mod IDs.": "Two declarations claim the same resource or use the wrong owner. Check the mod IDs.",
+  "Check the resource owner, type and local ID.": "Check the resource owner, type and local ID.",
+  "Cannot read UID reservations. Restore the profile registry from backup.": "Cannot read UID reservations. Restore the profile registry from backup.",
+  "Check the mod ID and resource format version.": "Check the mod ID and resource format version.",
+  "Invalid ZanZarah mod source": "Invalid ZanZarah mod source"
 }

@@ -198,3 +198,27 @@ it.skipIf(!process.env.ZAN_RELEASES||!process.env.ZAN_STEAM_ORIGINAL)('composes 
     expect(()=>run()).toThrow(/Unknown item/);
   } finally {rmSync(stage,{recursive:true,force:true});}
 },30000);
+
+it('routes full Studio packages without trusting stale field claims',()=>{
+  const temp=mkdtempSync(join(tmpdir(),'zan-full-'));
+  try {
+    const { packageClaims }=createRequire(import.meta.url)('./merge.js');
+    const folder='Configs/ZanMerge/';
+    mkdirSync(join(temp,folder),{recursive:true});
+    const copy=(source:string)=>({type:'copy',source,destination:source});
+    const files=['one','two'].map((modId,i)=>{
+      const file=folder+modId+'.json';
+      writeFileSync(join(temp,file),JSON.stringify({version:1,modId,database:{lang:'en',changes:[
+        {db:3,uid:'82C63C12',key:i?'priceB':'priceA',expected:7,value:8}
+      ]}}));
+      return copy(file);
+    });
+    const asset=copy('Resources/Bitmaps/WIZ000T.BMP');
+    const input={instructions:[...files,asset,copy(folder+'Fields/stale.claim')]};
+    const output=packageClaims(input,temp,String);
+    expect(output.instructions.slice(0,3)).toEqual([...files,asset]);
+    expect(output.instructions.slice(3).map((s:any)=>s.destination)).toEqual(['A','B'].map(k=>folder+'Fields/3-82C63C12-price'+k+'.claim'));
+    writeFileSync(join(temp,files[0].source),'{}');
+    expect(packageClaims(input,temp,String).instructions[0].type).toBe('error');
+  } finally { rmSync(temp,{recursive:true,force:true}); }
+});

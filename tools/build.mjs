@@ -41,7 +41,7 @@ if (id === 'guitarheroworldtour' || id === 'bloodborne' || id === 'maxpayne') {
     // Bundle only the verified x86 DLLs used by ZanZarah.
     await createRequire(import.meta.url)(path.resolve('src/reshade.js')).bundleWrapper('dist');
     copy('../../tools/gdl-entry.js');
-    for (const file of ['index.js', 'fixer.js', 'merge.js', 'state-hooks.js', 'state-data.js', 'save-game-config.js', 'progress.js', 'diagnostics.js', 'window.js', 'ZanWindow.cs', 'controls.js', 'ui-cache.js', 'resolution.js', 'LICENSE-Albeoris.txt']) copy('src/' + file);
+    for (const file of ['index.js', 'fixer.js', 'merge.js', 'resource-ids.js', 'state-hooks.js', 'state-data.js', 'save-game-config.js', 'progress.js', 'diagnostics.js', 'window.js', 'ZanWindow.cs', 'controls.js', 'ui-cache.js', 'resolution.js', 'LICENSE-Albeoris.txt']) copy('src/' + file);
   } else copy('../../tools/gdl-entry.js', 'index.js');
 }
 const info = JSON.parse(fs.readFileSync('dist/info.json', 'utf8'));
@@ -50,6 +50,11 @@ if (id === 'watchdogs2') {
   info.description = 'Native Vortex support and save game management for Watch Dogs 2.';
   info.gameId = 2454;
   info.modId = 2622;
+} else if (id === 'zanzarahthehiddenportal') {
+  info.gameId = 3941;
+  info.modId = 2745;
+}
+if (id === 'watchdogs2' || id === 'zanzarahthehiddenportal') {
   info.contributes = { games: { [info.id]: { nexusGameId: info.gameId, name: info.name } } };
 }
 fs.writeFileSync('dist/info.json', JSON.stringify(info, null, 2) + '\n');

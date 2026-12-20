@@ -417,6 +417,11 @@ const skipScreens = [
   [0x61bf3,Buffer.from([0x0f])], // bypass exit credits only
 ];
 
+// During an evolution the physical notification strip passes a negative
+// horizontal offset in the shared viewport slot. Only positive values are
+// viewport pointers on this 32-bit Steam build. Zero and offsets draw natively.
+const legacyViewportCode=Buffer.from(uiCode);
+uiCode[0x107]=0x7e; // jle 0x64027e after test eax,eax
 const previousUiCalls = [
   [0x42ac9,0x5a3fd0,0x640100], [0x42ad9,0x422345,0x640120],
   [0x4318f,0x4223a9,0x640140],
@@ -666,14 +671,16 @@ function undoTitle(image) {
     title=image.toString('ascii',0x1c8244,0x1c824a);
     if(title==='frm000') title='art';
   }
-  if(!['zhd000','zhd001','art'].includes(title)) return;
+  if(image.toString('ascii',0x1c8b7c,0x1c8b82)==='mno001')title='fonts';
+  if(!['zhd000','zhd001','art','fonts'].includes(title)) return;
+  const fontsOnly=title==='fonts';
   const changes=[
     [0x211300,Buffer.alloc(hdCode.length),hdCode],
-    ...hdRedirects.map(([p,from,to])=>[p,callAt(p,from),callAt(p,to)]),
-    [0x1c8b7c,Buffer.from('mno001t\0mno000t\0'),Buffer.from('zbg001t\0zbg000t\0')],
+    ...hdRedirects.filter(([site])=>!fontsOnly||site>=0x100000).map(([p,from,to])=>[p,callAt(p,from),callAt(p,to)]),
+    ...fontsOnly?[]:[[0x1c8b7c,Buffer.from('mno001t\0mno000t\0'),Buffer.from('zbg001t\0zbg000t\0')]],
   ];
-  if(title!=='art') changes.push([0x1c8244,Buffer.from('frm000'),Buffer.from(title)]);
-  for(const [i,name] of ['sld000','btn002','btn001','btn000'].entries()) {
+  if(!fontsOnly && title!=='art') changes.push([0x1c8244,Buffer.from('frm000'),Buffer.from(title)]);
+  if(!fontsOnly)for(const [i,name] of ['sld000','btn002','btn001','btn000'].entries()) {
     const to=name.replace('sld','zsl').replace('btn','zbt');
     for(const [j,end] of ['t','m'].entries())
       changes.push([0x1c8a4c+16*i+8*j,Buffer.from(name+end),Buffer.from(to+end)]);
@@ -714,6 +721,7 @@ function undoSheets(image) {
   const nativeFonts=[0,1,2,3,4].every(i=>image.toString('ascii',0x1c88d8-16*i,0x1c88de-16*i)==='fnt00'+i);
   lang=nativeFonts?'z':image.toString('ascii',0x1c88d8,0x1c88d9);
   if(lang!=='z' && lang!=='r' && lang!=='u')return;
+  const fontsOnly=image.toString('ascii',0x1c8b7c,0x1c8b82)==='mno001';
   const fontLang=lang;
   if(lang==='u')lang='z';
   // The intro also reads LOG000 from Textures/Misc. Only retarget the
@@ -862,6 +870,7 @@ function undoSheets(image) {
       [p,0x1c88d8-16*i,'fnt00'+i,(i===4?'z':fontLang)+'fn00'+i,true]),
   ]){
     // LOG000 shares its literal with a 3D texture. Check the bitmap call on rollback.
+    if(fontsOnly && !name.startsWith('fnt'))continue;
     if(nativeFonts && /^fnt00[0-4]$/.test(name))continue;
     if(name==='log000' ? image.subarray(site,site+5).equals(callAt(site,0x55d248)) : unchanged(offset,name))continue;
     if(name==='log000' && !legacyLogo) {
@@ -878,7 +887,7 @@ function undoSheets(image) {
     ...[0x72312,0x72366,0x723ba].map((p,i)=>[0x1ca7a4-i*8,'dec00'+i,'zec00'+i,[p]]),
     ...[0x47acf,0x47b20,0x47b71,0x47bc2,0x47c13].map((p,i)=>[0x1c90a4-i*8,'hlp00'+i,lang+'lp00'+i,[p]]),
   ]){
-    if(unchanged(offset,name))continue;
+    if(fontsOnly || unchanged(offset,name))continue;
     art(offset,name,target,name==='std000');
     for(const site of sites)call(site,0x5637da,0x640640);
   }
@@ -1123,6 +1132,26 @@ function lobbyLayout(image, restore) {
   return out;
 }
 
+// Steam 743506. Reuse the UI Kit loader after its settings-only preamble.
+// The grid owns the click only once ZanFrame has been resolved. Before that
+// the original selection handler remains available. No change to other tabs.
+const bookLayout=[
+  [0x70521,callAt(0x70521,0x470547),callAt(0x70521,0x5a4945)],
+  [0x704fd,callAt(0x704fd,0x47037d),callAt(0x704fd,0x5a3fe5)],
+  [0x1a3fe5,Buffer.alloc(26),Buffer.concat([
+    Buffer.from('833d70fa610001760c6a0756ff1570fa61005959c3','hex'),
+    jumpAt(0x1a3ffa,0x47037d)])],
+];
+function fairyBookLayout(image,restore) {
+  const match=([at,before,after])=>image.subarray(at,at+before.length).equals(restore?after:before);
+  if(restore && !match(bookLayout[0]))return image;
+  if(!bookLayout.every(match) || !image.subarray(0x1a4945,0x1a494c).equals(Buffer.from('60833d70fa6100','hex')))
+    throw Error('Unsupported game build.');
+  const result=restore?Buffer.from(image):image;
+  for(const [at,before,after] of bookLayout)(restore?before:after).copy(result,at);
+  return result;
+}
+
 function compose(base,flags,modes,tools) {
   const image=require('./ui-cache').install(composeDisplay(base,flags,modes,tools));
   if (flags.display && !flags.menu) {
@@ -1144,6 +1173,7 @@ function compose(base,flags,modes,tools) {
     }
   }
   lobbyLayout(image,false);
+  if(flags.tools && flags.book)fairyBookLayout(image,false);
   return flags.state ? require('./state-hooks').install(image,flags.verbose,flags.fairyGuard) : image;
 }
 function composeDisplay(base,flags,modes,tools) {
@@ -1245,7 +1275,7 @@ function undoPreview(clean,original) {
 }
 
 function split(current, original) {
-  if(original)current=lobbyLayout(restoreNativeRetreat(current),true);
+  if(original)current=lobbyLayout(restoreNativeRetreat(fairyBookLayout(current,true)),true);
   // Reverse the authenticated post-cache layer before validating state and UI ownership.
   if (original && [0x2c00,0x2bfc,0x2bf8,0x2bf4,0x2bf0].includes(current.readUInt32LE(0x2d0))) {
     const ranges=[[720, 4], [2173984, 992], [493248, 5], [414290, 5], [413627, 5], [671689, 5], [293114, 5]];
@@ -1309,12 +1339,19 @@ function split(current, original) {
       const hd=clean.subarray(0x3564c,0x35651).equals(callAt(0x3564c,0x640300));
       clean.writeUInt32LE(full?0x900:hd?0x600:clean[0x211100]!==0?0x300:0x100,0x320);
     }
+    // Foundation 1.8.90 widens Amy's facing check only under the UX preset.
+    // Older presets leave the original operand intact.
+    if(clean[0x1f9a3]===0xeb && ['d81d005e5a00','d81da05d5a00'].includes(clean.toString('hex',0x27a16,0x27a1c)) &&
+        original.toString('hex',0x27a16,0x27a1c)==='d81d045e5a00')
+      original.copy(clean,0x27a16,0x27a16,0x27a1c);
     undoPreview(clean,original);
     if (clean.subarray(titlePos,titlePos+centeredNext.length).equals(centeredNext)
         && original.subarray(titlePos,titlePos+stockNext.length).equals(stockNext))
       stockNext.copy(clean,titlePos);
     const full=undoSheets(clean);
     if(full)flags.fullUI=full;
+    // Normalize only the exact old layout after undoing the full UI overlay.
+    if(clean.subarray(0x211100,0x211300).equals(legacyViewportCode))uiCode.copy(clean,0x211100);
     const hd = undoTitle(clean);
     if(hd) flags.upscale=hd;
     scaleSettings(clean,true);

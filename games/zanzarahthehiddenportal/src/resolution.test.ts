@@ -83,12 +83,12 @@ function host(root:string) {
   const watchWindow = vi.fn();
   let game = id;
   let running = false;
-  const api = { getState:()=>({}), sendNotification:vi.fn(), onAsync:vi.fn() };
+  const api = { getState:()=>({persistent:{profiles:{test:{gameId:id}}}}), sendNotification:vi.fn(), onAsync:vi.fn() };
   const ctx = { api, registerGame:vi.fn(), registerInstaller:vi.fn(), registerModType:vi.fn(),
     registerAction:vi.fn(), registerSettings:vi.fn(), registerStartHook:vi.fn(), once:vi.fn() };
   const load = (name:string):any => {
     if (name==='./window') return { watchWindow };
-    if (name==='vortex-api') return { selectors:{activeGameId:()=>game,discoveryByGame:()=>({path:root})} };
+    if (name==='vortex-api') return { selectors:{activeGameId:()=>game,installPathForGame:()=>undefined,discoveryByGame:()=>({path:root})} };
     if (name==='child_process') return { execFile:(_exe:string,_a:any,_b:any,done:Function) =>
       done(null,{stdout:running ? '"zanthp.exe","123"' : ''}) };
     if (name==='./save-game-manager') return { registerSaveGamePage:vi.fn() };
@@ -131,7 +131,7 @@ it.skipIf(!process.env.ZAN_RELEASES)('installs upscale only through Foundation a
     await activate();
     const plain=readFileSync(exe);
     const check=async(lang?:string,bridge=false,menu=false)=>{
-      await api.onAsync.mock.calls.find(args=>args[0]==='did-deploy')![1]();
+      await api.onAsync.mock.calls.find(args=>args[0]==='did-deploy')![1]('test');
       expect(api.sendNotification).not.toHaveBeenCalled();
       const {flags,clean}=controls.split(readFileSync(exe),original);
       expect(clean.equals(lang ? patch(original,stock,true) : original)).toBe(true);
@@ -148,11 +148,46 @@ it.skipIf(!process.env.ZAN_RELEASES)('installs upscale only through Foundation a
       }
       expect(!!flags.tools).toBe(bridge);
       expect(flags.menu).toBe(menu);
+      expect(deployed.readUInt32LE(0x27a18)).toBe(menu ? 0x5a5da0 : 0x5a5e04);
+      expect(deployed.subarray(0x1a5e00,0x1a5e08)).toEqual(original.subarray(0x1a5e00,0x1a5e08));
+      if(menu){
+        const previous=Buffer.from(deployed);
+        expect(deployed.readFloatLE(0x1a5da0)).toBe(1);
+        previous.writeUInt32LE(0x5a5e00,0x27a18);
+        expect(controls.split(previous,original).clean.equals(clean)).toBe(true);
+        original.copy(previous,0x27a16,0x27a16,0x27a1c);
+        expect(controls.split(previous,original).clean.equals(clean)).toBe(true);
+      }
     };
     unpack('UI-Upscale');
     await check();
     expect(readFileSync(exe).equals(plain)).toBe(true);
     unpack('Modding-Tools');
+    const bitmap=join(root,'Resources','Bitmaps');
+    if(existsSync(join(bitmap,'ZFonts.json'))){
+      for(let i=0;i<5;i++)for(const side of ['T','M']){
+        const rel='Resources/Bitmaps/FNT00'+i+side+'.BMP';
+        writeFileSync(join(root,rel),native('./merge').packedSheet(join(process.env.ZAN_STEAM_ORIGINAL!,'../..'),rel));
+      }
+      const art=join(bitmap,'ZUI2.json');
+      const index=readFileSync(art);
+      // UI Upscale 2.16 also lists native font names in the artwork index.
+      // Test independent font loading below with the entire artwork index removed.
+      const nativeFonts=JSON.parse(index.toString()).filter((a:any)=>a.name.startsWith('FNT'));
+      for(const entry of nativeFonts) expect(entry.name).toMatch(/^FNT00[0-4]$/);
+      const button=join(bitmap,'ZBT000T.BMP'),buttonData=readFileSync(button);
+      rmSync(button);
+      rmSync(art);
+      await check('z',true);
+      expect(readFileSync(exe).toString('ascii',0x1c88d8,0x1c88de)).toBe('zfn000');
+      expect(readFileSync(exe).toString('ascii',0x1c8b7c,0x1c8b82)).toBe('mno001');
+      const mask=join(bitmap,'ZFN002M.BMP'),saved=readFileSync(mask);
+      writeFileSync(mask,'bad mask');
+      await check(undefined,true);
+      writeFileSync(mask,saved);
+      writeFileSync(button,buttonData);
+      writeFileSync(art,index);
+    }
     expect(await native('./state-hooks').available(root,'guard')).toBe(true);
     await check('z',true);
     if(existsSync(join(root,'Level','Resources'))) {
@@ -335,6 +370,13 @@ it.skipIf(!process.env.ZAN_STEAM_ORIGINAL)('syncs labels at launch and deploymen
       '0000103f','9a99f93e','ec51083f','713d0a3f','5c8f023f','33330b3f','1f85033f','e17a043f']);
     const mixed = compose(original,flags,['640x480',...wide.slice(1)]);
     for (const p of hud) expect(mixed.readUInt32LE(p)).toBe(original.readUInt32LE(p));
+    const book=compose(clean,{...flags,tools:true,book:true},wide);
+    expect(book[0x70521]).toBe(0xe8);
+    expect(0x470526+book.readInt32LE(0x70522)).toBe(0x5a4945);
+    expect(0x470502+book.readInt32LE(0x704fe)).toBe(0x5a3fe5);
+    expect(controls.split(book,backup).clean.equals(clean)).toBe(true);
+    book[0x1a3ff0]^=1;
+    expect(()=>controls.split(book,backup)).toThrow();
     const previousWide=Buffer.from(english);
     const standalone=compose(original,{...flags,menu:false},wide);
     for (const pos of [0x174889,0x1748a5,0x174977]) {
@@ -394,7 +436,14 @@ it.skipIf(!process.env.ZAN_STEAM_ORIGINAL)('syncs labels at launch and deploymen
     expect(target(0x2112ac)+0x640000-0x211000).toBe(0x4222ff);
     expect(target(0x2112b1)+0x640000-0x211000).toBe(0x640149);
     expect(english.subarray(0x421f9,0x421fe)).toEqual(original.subarray(0x421f9,0x421fe));
-    const previousCursor=Buffer.from(english);
+    // The evolution overlay supplies a signed offset, not a viewport.
+    expect(english.toString('hex',0x211205,0x211209)).toBe('85c07e75');
+    expect(0x211209+english.readInt8(0x211208)).toBe(0x21127e);
+    const previousViewport=Buffer.from(english);
+    previousViewport[0x211207]=0x74;
+    const viewportMigration=controls.split(previousViewport,backup);
+    expect(compose(viewportMigration.clean,{...viewportMigration.flags,overhaul:release},wide).equals(english)).toBe(true);
+    const previousCursor=Buffer.from(previousViewport);
     original.copy(previousCursor,0x422c2,0x422c2,0x422c7);
     expect(target(0x211120)+0x640000-0x211000).toBe(0x6402c0);
     expect(target(0x2112ed)+0x640000-0x211000).toBe(0x422345);
@@ -596,7 +645,7 @@ it.skipIf(!process.env.ZAN_STEAM_ORIGINAL)('syncs labels at launch and deploymen
     expect(english.readInt32LE(0x1a3fb7)+0x1a3fbb).toBe(0x108270);
     expect(english[0x1a3f17]).toBe(36);
     expect(english[0x1a3f48]).toBe(56);
-    const trigger=(event:string)=>api.onAsync.mock.calls.find(args=>args[0]===event)![1]();
+    const trigger=(event:string)=>api.onAsync.mock.calls.find(args=>args[0]===event)![1]('test');
     writeFileSync(db,strings(false));
     await trigger('did-deploy');
     expect(controls.split(readFileSync(file),backup).flags).toEqual({...flags,labels:false});
