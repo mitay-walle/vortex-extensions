@@ -305,5 +305,7 @@
   "Check the resource owner, type and local ID.": "Check the resource owner, type and local ID.",
   "Cannot read UID reservations. Restore the profile registry from backup.": "Cannot read UID reservations. Restore the profile registry from backup.",
   "Check the mod ID and resource format version.": "Check the mod ID and resource format version.",
-  "Invalid ZanZarah mod source": "Invalid ZanZarah mod source"
+  "Invalid ZanZarah mod source": "Invalid ZanZarah mod source",
+  "Required by installed presets": "Required by installed presets",
+  "All available effects": "All available effects"
 }
