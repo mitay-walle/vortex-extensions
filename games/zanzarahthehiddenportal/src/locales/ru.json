@@ -305,5 +305,7 @@
   "Check the resource owner, type and local ID.": "Проверьте владельца, тип и локальный ID записи.",
   "Cannot read UID reservations. Restore the profile registry from backup.": "Не удаётся прочитать назначения UID. Восстановите реестр профиля из резервной копии.",
   "Check the mod ID and resource format version.": "Проверьте ID мода и версию формата записей.",
-  "Invalid ZanZarah mod source": "Некорректный исходник мода ZanZarah"
+  "Invalid ZanZarah mod source": "Некорректный исходник мода ZanZarah",
+  "Required by installed presets": "Только эффекты установленных пресетов",
+  "All available effects": "Все доступные эффекты"
 }
