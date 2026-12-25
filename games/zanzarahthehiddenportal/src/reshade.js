@@ -43,7 +43,7 @@ const wrapperHash='9afa493396feec7108f42a2d97661eef96bbaac5addf0dfb5cfbc3001cd76
 async function bundleWrapper(dest) {
   const cached=process.env.ZAN_DGVOODOO_ARCHIVE;
   const bytes=cached?await fs.readFile(cached):await fetchBytes(wrapper);
-  if(sha(bytes)!==wrapperHash)throw Error('SHA256 · '+wrapper);
+  if(sha(bytes)!==wrapperHash)throw Error('SHA256 Â· '+wrapper);
   const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'zan-wrapper-'));
   try {
     const archive=path.join(tmp,'dgVoodoo.zip');
@@ -51,7 +51,7 @@ async function bundleWrapper(dest) {
     await fs.mkdir(path.join(dest,'dgVoodoo'));
     for(const f of assets.filter(f=>f.url===wrapper)) {
       const data=(await exec(tar,['-xOf',archive,f.entry],opts)).stdout;
-      if(sha(data)!==f.hash)throw Error('SHA256 � '+f.name);
+      if(sha(data)!==f.hash)throw Error('SHA256 · '+f.name);
       await fs.writeFile(path.join(dest,'dgVoodoo',f.name),data,{flag:'wx'});
     }
   } finally {await fs.rm(tmp,{recursive:true,force:true});}
@@ -61,7 +61,7 @@ async function bundleWrapper(dest) {
     await fs.mkdir(path.join(dest,'graphics'),{recursive:true});
     for(const f of assets.filter(f=>f.url!==wrapper)) {
       const data=await fs.readFile(path.join(cache,f.dest));
-      if(sha(data)!==f.hash)throw Error('SHA256 · '+f.name);
+      if(sha(data)!==f.hash)throw Error('SHA256 Â· '+f.name);
       await fs.writeFile(path.join(dest,'graphics',f.name+'.bin'),data,{flag:'wx'});
     }
   }
@@ -82,7 +82,7 @@ async function scan(system,wrapperOnly=false) {
   if(!manual.length) {
     if(!dg) config['dgVoodoo.conf']=defaults;
     else if(!/^[ \t]*DepthBuffersBitDepth\s*=\s*forcemin24bit\b/im.test(dg.toString()) || !/^[ \t]*OutputAPI\s*=\s*d3d11/im.test(dg.toString()))
-      manual.push('dgVoodoo.conf · D3D11 / forcemin24bit');
+      manual.push('dgVoodoo.conf Â· D3D11 / forcemin24bit');
   }
   if(wrapperOnly)return {presets,missing,manual,config};
   for(const item of files) {
@@ -128,7 +128,7 @@ async function scan(system,wrapperOnly=false) {
   if(!ini) {
     const preset=presets.length===1 ? 'PresetPath=.\\'+presets[0]+'\r\n' : '';
     config['ReShade.ini']='[GENERAL]\r\n'+preset+'EffectSearchPaths=.\\reshade-shaders\\Shaders\\**\r\nTextureSearchPaths=.\\reshade-shaders\\Textures\\**\r\n[DEPTH]\r\nDepthCopyBeforeClears=1\r\n[INPUT]\r\nInputProcessing=2\r\n';
-  } else if(!/^[ \t]*DepthCopyBeforeClears\s*=\s*1\b/im.test(ini.toString()))manual.push('ReShade.ini · DepthCopyBeforeClears=1');
+  } else if(!/^[ \t]*DepthCopyBeforeClears\s*=\s*1\b/im.test(ini.toString()))manual.push('ReShade.ini Â· DepthCopyBeforeClears=1');
   return {presets,missing,manual,config};
 }
 
@@ -138,7 +138,7 @@ function fetchBytes(url,hops=0,limit=24000000) {
     if(url===runtime)headers.Referer='https://reshade.me/';
     const req=https.get(url,{headers},res=>{
       res.on('error',reject);
-      if(res.statusCode===302 && hops<3 && /^https:\/\/release-assets\.githubusercontent\.com\//.test(res.headers.location)){
+      if([301,302,303,307,308].includes(res.statusCode) && hops<5 && /^https:\/\/(release-assets\.githubusercontent\.com|codeload\.github\.com)\//.test(res.headers.location)){
         res.resume();
         return resolve(fetchBytes(res.headers.location,hops+1,limit));
       }
@@ -168,14 +168,14 @@ async function pack(tmp,missing) {
       data=await optional(path.join(__dirname,'graphics',file.name+'.bin'),16000000);
       if(!data && entry) {
         const bytes=await fetchBytes(runtime);
-        if(sha(bytes)!=='da0cd5c7b1e310e657458d69a88593249f5b484c3df925d81ed862a5e1bf175a')throw Error('SHA256 � '+url);
+        if(sha(bytes)!=='da0cd5c7b1e310e657458d69a88593249f5b484c3df925d81ed862a5e1bf175a')throw Error('SHA256 · '+url);
         const archive=path.join(tmp,'ReShade.zip');
         // Offset of the embedded ZIP in the pinned 6.9.0 setup.
         await fs.writeFile(archive,bytes.subarray(155648));
         data=(await exec(tar,['-xOf',archive,entry],opts)).stdout;
       } else if(!data) data=await fetchBytes(url);
     }
-    if(sha(data)!==hash)throw Error('SHA256 · '+file.name);
+    if(sha(data)!==hash)throw Error('SHA256 Â· '+file.name);
     const out=path.join(tmp,'System',dest);
     await fs.mkdir(path.dirname(out),{recursive:true});
     await fs.writeFile(out,data,{flag:'wx'});
@@ -218,6 +218,257 @@ async function cachedPackage(state,selectors,files) {
     }
     return entry[0];
   } catch {return;}
+}
+
+
+async function allEffectsArchive(tmp,system) {
+  const catalog=(await fetchBytes(base+'crosire/reshade-shaders/list/EffectPackages.ini')).toString('utf8');
+  const sections=catalog.split(/^\s*\[[^\]\r\n]+\]\s*$/m).slice(1);
+  if(!sections.length)throw Error('Empty ReShade effect catalog');
+  const existing=new Set();
+  async function walk(dir,visit) {
+    for(const entry of await fs.readdir(dir,{withFileTypes:true}).catch(e=>{if(e.code==='ENOENT')return [];throw e;})) {
+      const file=path.join(dir,entry.name);
+      if(entry.isDirectory())await walk(file,visit);
+      else if(entry.isFile())await visit(file);
+    }
+  }
+  await walk(path.join(system,shaders),file=>{if(/\.fx$/i.test(file))existing.add(path.basename(file).toLowerCase());});
+  for(const [index,section] of sections.entries()) {
+    const fields=Object.fromEntries(section.split(/\r?\n/).filter(l=>l.includes('=')).map(l=>[l.slice(0,l.indexOf('=')).trim(),l.slice(l.indexOf('=')+1).trim()]));
+    const url=fields.DownloadUrl;
+    if(!url || !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/archive\/[\w./-]+\.zip$/.test(url))throw Error('Unsupported effect package: '+fields.PackageName);
+    const archive=path.join(tmp,'source-'+index+'.zip');
+    await fs.writeFile(archive,await fetchBytes(url,0,200000000));
+    const entries=(await exec(tar,['-tf',archive],opts)).stdout.toString().trim().split(/\r?\n/);
+    const denied=new Set((fields.DenyEffectFiles||'').toLowerCase().split(',').map(x=>x.trim()));
+    for(const kind of ['Shaders','Textures']) {
+      const target=(kind==='Shaders'?fields.InstallPath:fields.TextureInstallPath)||'.\\reshade-shaders\\'+kind;
+      const relative=target.replace(/\\/g,'/').replace(/^\.\//,'');
+      if(!new RegExp('^reshade-shaders/'+kind+'(?:/[\\w.-]+)*,{selectors,actions},active,rootPath,t,ensureClosed) {
+  const {api}=context;
+  let busy=false;
+  function current() {
+    if(!api.getState || !active() || !rootPath()) return;
+    const profile=selectors.activeProfile?.(api.getState());
+    if(!profile || profile.gameId!==game) return;
+    const id=profile.id;
+    const system=path.join(rootPath(),'System');
+    function guard() {
+      if(!active() || selectors.activeProfile(api.getState())?.id!==id ||
+          !rootPath() || path.join(rootPath(),'System')!==system) throw Error(t('Profile changed. Check graphics setup again.'));
+    }
+    return {system,guard,id};
+  }
+  async function check(activate) {
+    if(busy)return;
+    const session=current();
+    if(!session){api.dismissNotification?.(notice);return;}
+    let baseReport=await scan(session.system,true);
+    session.guard();
+    // Upgrade only the exact file generated by earlier extension builds.
+    if(activate && !baseReport.manual.length && !baseReport.missing.length) {
+      const file=path.join(session.system,'dgVoodoo.conf');
+      if((await optional(file))?.toString()===oldDefaults && !busy) {
+        busy=true;
+        try {
+          await ensureClosed(t('Close ZanZarah before installing graphics components.'));
+          session.guard();
+          if((await optional(file))?.toString()===oldDefaults)
+            await fs.appendFile(file,defaults.slice(oldDefaults.length));
+        } finally {busy=false;}
+      }
+    }
+    // Never start a nested deployment or undo a user disabling the mod.
+    const installed=Object.values(api.getState().persistent?.mods?.[game]||{})
+      .some(mod=>/^ZanZarah-dgVoodoo2-/i.test(mod.id));
+    if(activate && !busy && (!installed || !baseReport.missing.length) && !baseReport.manual.length &&
+        (baseReport.missing.length || Object.keys(baseReport.config).length)) {
+      busy=true;
+      try {
+        await install(session,baseReport,true);
+        baseReport=await scan(session.system,true);
+      } finally {busy=false;}
+    }
+    const needsBase=baseReport.missing.length || baseReport.manual.length || Object.keys(baseReport.config).length;
+    let report=needsBase ? baseReport : await scan(session.system);
+    session.guard();
+    const mods=api.getState().persistent?.mods?.[game]||{};
+    const hasPackage=packages(report.missing).some(group=>mods[packageName(group)]);
+    if(activate && !busy && !needsBase && report.presets.length && !hasPackage &&
+       !report.manual.length && (report.missing.length || Object.keys(report.config).length)) {
+      busy=true;
+      try {
+        await install(session,report,false);
+        report=await scan(session.system);
+      } finally {busy=false;}
+    }
+    session.guard();
+    if(report.missing.length || report.manual.length || Object.keys(report.config).length) {
+      api.sendNotification({id:notice,type:'warning',message:needsBase?t('Check dgVoodoo2 for ZanZarah startup'):t('Check ZanZarah ReShade dependencies'),
+        actions:[{title:needsBase?t('Review dgVoodoo2'):t('Review dependencies'),action:()=>review(!!needsBase)}]});
+    } else api.dismissNotification?.(notice);
+  }
+  async function install(session,report,wrapperOnly) {
+    const {system,guard,id}=session;
+    const closed=()=>ensureClosed(t('Close ZanZarah before installing graphics components.'));
+    guard();
+    await closed();
+    if(report.missing.length) {
+      const temp=await fs.mkdtemp(path.join(os.tmpdir(),'zan-reshade-'));
+      try {
+        const prepared=[];
+        for(const group of packages(report.missing)) {
+          const cached=await cachedPackage(api.getState(),selectors,group);
+          const dir=await fs.mkdtemp(path.join(temp,'package-'));
+          prepared.push({cached,archive:cached?null:await pack(dir,group)});
+        }
+        guard();
+        await closed();
+        if(JSON.stringify(await scan(system,wrapperOnly))!==JSON.stringify(report)) throw Error(t('Files changed. Check graphics setup again.'));
+        const mods=[];
+        for(const {cached,archive} of prepared) {
+          guard();
+          const dl=cached || await new Promise((resolve,reject)=>{
+            if(!api.events.emit('import-downloads',[archive],ids=>ids?.[0]?resolve(ids[0]):reject(Error(t('Archive import failed.'))),true))
+              reject(Error(t('Archive import failed.')));
+          });
+          guard();
+          mods.push(await new Promise((resolve,reject)=>{
+            if(!api.events.emit('start-install-download',dl,{allowAutoEnable:false},(err,mid)=>
+              err||!mid?reject(err||Error(t('Dependency installation failed.'))):resolve(mid)))
+              reject(Error(t('Dependency installation failed.')));
+          }));
+        }
+        guard();
+        await closed();
+        await actions.setModsEnabled(api,id,mods,true,{allowAutoDeploy:false,installed:true});
+        guard();
+        await new Promise((resolve,reject)=>{
+          if(!api.events.emit('deploy-mods',err=>err?reject(err):resolve(),id))reject(Error(t('Dependency deployment failed.')));
+        });
+        guard();
+        for(const file of report.missing) {
+          if(sha(await fs.readFile(path.join(system,file.dest)))!==file.hash)throw Error('SHA256 Â· '+file.name);
+        }
+      } finally {await fs.rm(temp,{recursive:true,force:true});}
+    }
+    await closed();
+    guard();
+    // Writable settings belong to the game. Do not link them to staging or
+    // change an existing user preset, input mode or wrapper configuration.
+    for(const [name,value] of Object.entries(report.config)) {
+      guard();
+      await fs.writeFile(path.join(system,name),value,{flag:'wx'});
+    }
+  }
+  async function installAll(session) {
+    const {system,guard,id}=session;
+    const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'zan-all-effects-'));
+    try {
+      await ensureClosed(t('Close ZanZarah before installing graphics components.'));
+      const archive=await allEffectsArchive(tmp,system);
+      guard();
+      await ensureClosed(t('Close ZanZarah before installing graphics components.'));
+      if(!archive)return;
+      const dl=await new Promise((resolve,reject)=>{
+        if(!api.events.emit('import-downloads',[archive],ids=>ids?.[0]?resolve(ids[0]):reject(Error(t('Archive import failed.'))),true))
+          reject(Error(t('Archive import failed.')));
+      });
+      guard();
+      const mid=await new Promise((resolve,reject)=>{
+        if(!api.events.emit('start-install-download',dl,{allowAutoEnable:false},(err,mid)=>err||!mid?reject(err||Error(t('Dependency installation failed.'))):resolve(mid)))
+          reject(Error(t('Dependency installation failed.')));
+      });
+      guard();
+      await actions.setModsEnabled(api,id,[mid],true,{allowAutoDeploy:false,installed:true});
+      await new Promise((resolve,reject)=>{
+        if(!api.events.emit('deploy-mods',err=>err?reject(err):resolve(),id))reject(Error(t('Dependency deployment failed.')));
+      });
+    } finally {await fs.rm(tmp,{recursive:true,force:true});}
+  }
+  async function review(wrapperOnly=false) {
+    if(busy)return;
+    const session=current();
+    if(!session)return;
+    busy=true;
+    try {
+      const report=await scan(session.system,wrapperOnly);
+      session.guard();
+      const names=report.missing.map(f=>f.name);
+      const config=Object.keys(report.config);
+      const baseOnly=wrapperOnly || !report.presets.length;
+      const add=baseOnly?t('Set up dgVoodoo2'):t('Install missing dependencies');
+      const canInstall=names.length || config.length;
+      const body=[
+        baseOnly?t('dgVoodoo2 lets ZanZarah use Direct3D 11. No ReShade preset or internet connection is required.'):report.presets.join(', '),
+        report.missing.some(f=>f.url===runtime) && 'ReShade 6.9.0 Â· x86 (dinput.dll)',
+        report.missing.some(f=>f.url===wrapper) && 'dgVoodoo2 2.87.6 Â· x86 (Direct3D 11)',
+        names.length && (baseOnly?t('Included with this extension'):t('Install bundled files and download missing ReShade components'))+'\n'+names.join(', '),
+        config.length && t('Create missing settings files')+'\n'+config.join(', '),
+        report.manual.length && t('Review manually')+'\n'+report.manual.join('\n'),
+        canInstall && t('Vortex will enable and deploy the new files. Existing settings stay unchanged.'),
+        !canInstall && !report.manual.length && (baseOnly?t('dgVoodoo2 is ready.'):t('ReShade dependencies are installed.')),
+      ].filter(Boolean).join('\n\n');
+      const presetLabel=t('Required by installed presets');
+      const allLabel=t('All available effects');
+      const answer=await api.showDialog('question',wrapperOnly?'dgVoodoo2':'ReShade',{text:body},wrapperOnly?
+        (canInstall?[{label:t('Cancel')},{label:add}]:[{label:t('Close')}]):
+        [{label:t('Cancel')},{label:presetLabel},{label:allLabel}]);
+      if(wrapperOnly) {
+        if(!canInstall||answer.action!==add)return;
+        await install(session,report,true);
+      } else {
+        if(answer.action!==presetLabel&&answer.action!==allLabel)return;
+        if(canInstall)await install(session,report,false);
+        if(answer.action===allLabel)await installAll(session);
+      }
+      api.sendNotification({type:'success',message:baseOnly?t('dgVoodoo2 is ready.'):t('Installed missing ReShade files.')});
+    } catch(e) {api.showErrorNotification(t('Graphics setup failed'),e,{allowReport:false});}
+    finally {busy=false;await refresh();}
+  }
+  async function refresh(activate=false) {
+    try {await check(activate===true);}
+    catch(e){api.sendNotification({id:notice,type:'warning',message:t('Graphics setup failed')+' Â· '+e.message});}
+  }
+  context.registerAction('mod-icons',144,'settings',{},'dgVoodoo2',()=>review(true),active);
+  context.registerAction('mod-icons',145,'settings',{},'ReShade',()=>review(false),active);
+  return refresh;
+}
+module.exports={fetchBytes,register,scan,pack,assets,bundleWrapper,packages,packageName};
+,'i').test(relative)||relative.split('/').includes('..'))throw Error('Invalid effect install path');
+      const marker=new RegExp('(?:^|/)'+kind+'/','i');
+      let prefix=entries.map(n=>{const m=marker.exec(n);return m?n.slice(0,m.index+m[0].length):null;}).find(Boolean);
+      if(!prefix) {
+        const ext=kind==='Shaders'?/\.fx$/i:/\.(png|jpe?g)$/i;
+        const first=entries.filter(n=>ext.test(n)).sort((a,b)=>a.lastIndexOf('/')-b.lastIndexOf('/'))[0];
+        if(!first)continue;
+        prefix=first.slice(0,first.lastIndexOf('/')+1);
+      }
+      for(const entry of entries) {
+        if(!entry.startsWith(prefix)||entry.endsWith('/'))continue;
+        const tail=entry.slice(prefix.length);
+        if(!tail||tail.split('/').some(x=>!x||x==='.'||x==='..'||/[:\\]/.test(x)))continue;
+        if(!/\.(fx|fxh|h|png|jpe?g|dds|bmp|tga|webp|hdr|cube|lut|txt|ini|dat|bin)$/i.test(tail))continue;
+        const name=path.posix.basename(tail).toLowerCase();
+        if(/\.fx$/i.test(tail)&&(denied.has(name)||existing.has(name)))continue;
+        const dest=path.join(relative,tail);
+        if(await optional(path.join(system,dest),200000000))continue;
+        const out=path.join(tmp,'System',dest);
+        if(await optional(out,200000000))continue;
+        const data=(await exec(tar,['-xOf',archive,entry],{...opts,maxBuffer:100000000})).stdout;
+        await fs.mkdir(path.dirname(out),{recursive:true});
+        await fs.writeFile(out,data,{flag:'wx'});
+        if(/\.fx$/i.test(tail))existing.add(name);
+      }
+    }
+    await fs.rm(archive,{force:true});
+  }
+  const folder=path.join(tmp,'System');
+  if(!(await fs.readdir(folder).catch(e=>{if(e.code==='ENOENT')return [];throw e;})).length)return;
+  const target=path.join(tmp,'ZanZarah-ReShade-All-Effects.zip');
+  await exec(tar,['-a','-cf',target,'System'],{...opts,cwd:tmp,timeout:180000});
+  return target;
 }
 
 function register(context,{selectors,actions},active,rootPath,t,ensureClosed) {
@@ -324,7 +575,7 @@ function register(context,{selectors,actions},active,rootPath,t,ensureClosed) {
         });
         guard();
         for(const file of report.missing) {
-          if(sha(await fs.readFile(path.join(system,file.dest)))!==file.hash)throw Error('SHA256 · '+file.name);
+          if(sha(await fs.readFile(path.join(system,file.dest)))!==file.hash)throw Error('SHA256 Â· '+file.name);
         }
       } finally {await fs.rm(temp,{recursive:true,force:true});}
     }
@@ -352,8 +603,8 @@ function register(context,{selectors,actions},active,rootPath,t,ensureClosed) {
       const canInstall=names.length || config.length;
       const body=[
         baseOnly?t('dgVoodoo2 lets ZanZarah use Direct3D 11. No ReShade preset or internet connection is required.'):report.presets.join(', '),
-        report.missing.some(f=>f.url===runtime) && 'ReShade 6.9.0 · x86 (dinput.dll)',
-        report.missing.some(f=>f.url===wrapper) && 'dgVoodoo2 2.87.6 · x86 (Direct3D 11)',
+        report.missing.some(f=>f.url===runtime) && 'ReShade 6.9.0 Â· x86 (dinput.dll)',
+        report.missing.some(f=>f.url===wrapper) && 'dgVoodoo2 2.87.6 Â· x86 (Direct3D 11)',
         names.length && (baseOnly?t('Included with this extension'):t('Install bundled files and download missing ReShade components'))+'\n'+names.join(', '),
         config.length && t('Create missing settings files')+'\n'+config.join(', '),
         report.manual.length && t('Review manually')+'\n'+report.manual.join('\n'),
@@ -370,7 +621,7 @@ function register(context,{selectors,actions},active,rootPath,t,ensureClosed) {
   }
   async function refresh(activate=false) {
     try {await check(activate===true);}
-    catch(e){api.sendNotification({id:notice,type:'warning',message:t('Graphics setup failed')+' · '+e.message});}
+    catch(e){api.sendNotification({id:notice,type:'warning',message:t('Graphics setup failed')+' Â· '+e.message});}
   }
   context.registerAction('mod-icons',144,'settings',{},'dgVoodoo2',()=>review(true),active);
   context.registerAction('mod-icons',145,'settings',{},'ReShade',()=>review(false),active);
